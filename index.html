@@ -70,6 +70,12 @@
       border-bottom: 2px solid #38bdf8 !important;
       transform: translateY(-2px);
     }
+    .formation-drop-target {
+      border: 2px dashed #34d399 !important;
+      background: rgba(6, 78, 59, 0.75) !important;
+      box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.35);
+      transform: scale(1.02);
+    }
     .drag-handle {
       cursor: grab;
     }
@@ -197,8 +203,8 @@
             </select>
           </div>
           <div class="flex items-center space-x-1">
-            <span id="activePlayNameHeader" class="text-[11px] text-emerald-400 font-semibold truncate block max-w-[115px] sm:max-w-[185px] cursor-pointer hover:text-emerald-300 transition" title="Click to rename play">Beast - Tank Wedge Right</span>
-            <button id="renameActivePlayBtn" class="text-slate-400 hover:text-amber-300 transition p-0.5 text-[10px] shrink-0" title="Rename Active Play">
+            <span id="activePlayNameHeader" class="text-[11px] text-emerald-400 font-semibold truncate block max-w-[115px] sm:max-w-[185px] cursor-pointer hover:text-emerald-300 transition" title="Click to rename or move play to another formation">Beast - Tank Wedge Right</span>
+            <button id="renameActivePlayBtn" class="text-slate-400 hover:text-amber-300 transition p-0.5 text-[10px] shrink-0" title="Rename or Move Play to Another Formation">
               <i class="fa-solid fa-pen"></i>
             </button>
           </div>
@@ -325,7 +331,7 @@
           <div class="flex items-center justify-between mb-2">
             <div class="flex items-center space-x-1.5">
               <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300">Plays In Formation</h3>
-              <span class="text-[9px] text-slate-500 font-semibold">(Drag reorder)</span>
+              <span class="text-[9px] text-slate-500 font-semibold">(Drag to reorder or drop on Set)</span>
             </div>
             <button id="sidebarNewPlayBtn" class="text-[11px] text-emerald-400 hover:text-emerald-300 font-bold flex items-center space-x-1">
               <i class="fa-solid fa-plus text-[10px]"></i>
@@ -929,7 +935,7 @@
         </button>
         <button id="mobActionRename" class="p-2.5 bg-slate-800 rounded-lg text-emerald-300 font-semibold flex items-center space-x-2">
           <i class="fa-solid fa-pen text-emerald-400"></i>
-          <span>Rename Play</span>
+          <span>Rename / Move</span>
         </button>
         <button id="mobActionNotes" class="p-2.5 bg-slate-800 rounded-lg text-amber-300 font-semibold flex items-center space-x-2">
           <i class="fa-solid fa-clipboard-list text-amber-400"></i>
@@ -971,26 +977,31 @@
     </div>
   </div>
 
-  <!-- MODAL: RENAME PLAY -->
+  <!-- MODAL: RENAME / MOVE PLAY -->
   <div id="renamePlayModal" class="fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4 hidden backdrop-blur-sm">
     <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-5 shadow-2xl">
       <div class="flex items-center justify-between pb-3 border-b border-slate-800">
         <div class="flex items-center space-x-2">
           <i class="fa-solid fa-pen text-emerald-400 text-sm"></i>
-          <h3 class="text-base font-bold text-white font-chalk">RENAME PLAY</h3>
+          <h3 class="text-base font-bold text-white font-chalk">RENAME / MOVE PLAY</h3>
         </div>
         <button id="cancelRenamePlayBtn" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <div class="space-y-3 my-4">
         <div>
-          <label class="block text-xs font-bold text-slate-400 uppercase mb-1">New Play Name</label>
+          <label class="block text-xs font-bold text-slate-400 uppercase mb-1">Play Name</label>
           <input id="renamePlayInput" type="text" placeholder="Enter play name..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
         </div>
-        <p class="text-[11px] text-slate-400">Automatically updates the Playbook Library, active board, and any matching QB Arm Band cards.</p>
+        <div>
+          <label class="block text-xs font-bold text-slate-400 uppercase mb-1">Formation Folder</label>
+          <select id="renamePlayFormationSelect" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
+          </select>
+        </div>
+        <p class="text-[11px] text-slate-400">Moves the play across formations without altering your drawn players or routes, and automatically updates Playbook Library counts and QB Arm Band cards.</p>
       </div>
       <div class="flex items-center justify-end space-x-2 pt-2 border-t border-slate-800">
         <button id="cancelRenamePlayBtn2" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">Cancel</button>
-        <button id="confirmRenamePlayBtn" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Save Name</button>
+        <button id="confirmRenamePlayBtn" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Save Changes</button>
       </div>
     </div>
   </div>
@@ -1891,7 +1902,7 @@
     }
 
     function openRenamePlayModal(playId = null) {
-      if (!requireCoachAuth('rename plays')) return;
+      if (!requireCoachAuth('rename or move plays')) return;
       const targetId = playId || currentPlayId;
       const plays = loadSavedPlays();
       let play = plays.find(p => p.id === targetId);
@@ -1909,6 +1920,22 @@
       if (input) {
         input.value = play.name;
       }
+
+      const formSelect = document.getElementById('renamePlayFormationSelect');
+      if (formSelect) {
+        const customs = loadCustomFormations();
+        const allFormations = { ...FORMATION_PRESETS, ...customs };
+        formSelect.innerHTML = '';
+        Object.keys(allFormations).forEach(key => {
+          formSelect.innerHTML += `<option value="${key}">${getFormationName(key)}</option>`;
+        });
+        const currentKey = play.formationKey || 'single_wing_beast';
+        if (!allFormations[currentKey]) {
+          formSelect.innerHTML += `<option value="${currentKey}">${resolvePlayFormationName(play)}</option>`;
+        }
+        formSelect.value = currentKey;
+      }
+
       document.getElementById('renamePlayModal')?.classList.remove('hidden');
       setTimeout(() => {
         if (input) {
@@ -1918,8 +1945,8 @@
       }, 40);
     }
 
-    function renamePlayById(playId, newName) {
-      if (!requireCoachAuth('rename plays')) return;
+    function updatePlayDetailsById(playId, newName, targetFormationKey = null) {
+      if (!requireCoachAuth('rename or move plays')) return;
       const cleaned = (newName || '').trim();
       if (!cleaned) {
         showToast('Play name cannot be empty');
@@ -1930,7 +1957,16 @@
       const idx = plays.findIndex(p => p.id === playId);
       if (idx < 0) return;
 
+      const prevName = plays[idx].name;
+      const prevFormKey = plays[idx].formationKey;
+      const nextFormKey = targetFormationKey || prevFormKey || 'single_wing_beast';
+      const nextFormName = getFormationName(nextFormKey);
+      const nameChanged = (prevName !== cleaned);
+      const formChanged = (prevFormKey !== nextFormKey);
+
       plays[idx].name = cleaned;
+      plays[idx].formationKey = nextFormKey;
+      plays[idx].formationName = nextFormName;
       savePlaysToStorage(plays);
 
       // Update any matching QB Arm Band cards automatically
@@ -1941,6 +1977,7 @@
         for (let s = 0; s < armBandData[c].length; s++) {
           if (armBandData[c][s] && armBandData[c][s].playId === playId) {
             armBandData[c][s].name = cleaned;
+            armBandData[c][s].formation = nextFormName;
             armChanged = true;
           }
         }
@@ -1954,11 +1991,40 @@
       if (playId === currentPlayId) {
         const header = document.getElementById('activePlayNameHeader');
         if (header) header.textContent = cleaned;
+        currentFormationKey = nextFormKey;
+        currentFormationName = nextFormName;
+        if (formChanged && activeFormationFilter !== 'ALL') {
+          activeFormationFilter = nextFormKey;
+        }
       }
 
+      populateFormationDropdowns();
       refreshSavedPlaysList();
       pushPlaybookToCloud(true);
-      showToast(`Renamed play to "${cleaned}"`);
+
+      if (nameChanged && formChanged) {
+        showToast(`Renamed to "${cleaned}" & moved to ${nextFormName}`);
+      } else if (formChanged) {
+        showToast(`Moved "${cleaned}" to ${nextFormName}`);
+      } else {
+        showToast(`Renamed play to "${cleaned}"`);
+      }
+    }
+
+    function movePlayToFormation(playId, targetFormationKey) {
+      if (!requireCoachAuth('move plays across formations')) return;
+      const plays = loadSavedPlays();
+      const targetPlay = plays.find(p => p.id === playId);
+      if (!targetPlay) return;
+
+      const targetName = getFormationName(targetFormationKey);
+      if (targetPlay.formationKey === targetFormationKey) {
+        showToast(`"${targetPlay.name}" is already in ${targetName}`);
+        return;
+      }
+
+      triggerHaptic();
+      updatePlayDetailsById(playId, targetPlay.name, targetFormationKey);
     }
 
     function setPlayNotes(text) {
@@ -3390,7 +3456,7 @@
             </div>
           </div>
           <div class="flex items-center space-x-0.5 shrink-0">
-            <button class="rename-play-btn w-5 h-5 rounded hover:bg-emerald-950/70 text-slate-400 hover:text-emerald-300 flex items-center justify-center text-[10px] transition" title="Rename Play">
+            <button class="rename-play-btn w-5 h-5 rounded hover:bg-emerald-950/70 text-slate-400 hover:text-emerald-300 flex items-center justify-center text-[10px] transition" title="Rename / Move Formation">
               <i class="fa-solid fa-pen"></i>
             </button>
             <button class="move-play-up-btn w-5 h-5 rounded bg-slate-700/60 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center text-[10px] transition ${isFirst ? 'opacity-25 cursor-not-allowed' : ''}" title="Move Play Up" ${isFirst ? 'disabled' : ''}>
@@ -3443,6 +3509,9 @@
           item.classList.remove('play-card-dragging');
           document.querySelectorAll('.play-card-item').forEach(el => {
             el.classList.remove('play-drag-over-top', 'play-drag-over-bottom');
+          });
+          document.querySelectorAll('.formation-drop-target').forEach(el => {
+            el.classList.remove('formation-drop-target');
           });
         });
 
@@ -3875,14 +3944,19 @@
         filterSelect.value = activeFormationFilter;
       }
 
-      ['newPlayFormationSelect', 'saveAsFormationSelect'].forEach(id => {
+      ['newPlayFormationSelect', 'saveAsFormationSelect', 'renamePlayFormationSelect'].forEach(id => {
         const el = document.getElementById(id);
         if (el) {
+          const prevVal = el.value;
           el.innerHTML = '';
           Object.keys(allFormations).forEach(key => {
             el.innerHTML += `<option value="${key}">${getFormationName(key)}</option>`;
           });
-          el.value = currentFormationKey;
+          if (id === 'renamePlayFormationSelect' && prevVal && allFormations[prevVal]) {
+            el.value = prevVal;
+          } else {
+            el.value = currentFormationKey;
+          }
         }
       });
 
@@ -3893,7 +3967,8 @@
         if (customKeys.length > 0) {
           customKeys.forEach(k => {
             const btn = document.createElement('div');
-            btn.className = 'flex items-center justify-between p-2 rounded-lg bg-slate-800/90 border border-slate-700 text-xs';
+            btn.className = 'flex items-center justify-between p-2 rounded-lg bg-slate-800/90 border border-slate-700 text-xs transition';
+            btn.dataset.formation = k;
             btn.innerHTML = `
               <button class="load-custom-form text-left truncate flex-1 font-bold text-sky-400">
                 ${customs[k].name}
@@ -3914,6 +3989,21 @@
               populateFormationDropdowns();
               pushPlaybookToCloud(true);
               showToast("Deleted custom formation");
+            });
+            btn.addEventListener('dragover', (e) => {
+              if (!draggedPlayId || !isCoachUnlocked) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = 'move';
+              btn.classList.add('formation-drop-target');
+            });
+            btn.addEventListener('dragleave', () => {
+              btn.classList.remove('formation-drop-target');
+            });
+            btn.addEventListener('drop', (e) => {
+              e.preventDefault();
+              btn.classList.remove('formation-drop-target');
+              if (!draggedPlayId || !isCoachUnlocked) return;
+              movePlayToFormation(draggedPlayId, k);
             });
             customContainer.appendChild(btn);
           });
@@ -4361,8 +4451,9 @@
       document.getElementById('cancelRenamePlayBtn2')?.addEventListener('click', closeRenameModal);
       document.getElementById('confirmRenamePlayBtn')?.addEventListener('click', () => {
         const val = document.getElementById('renamePlayInput')?.value;
+        const formKey = document.getElementById('renamePlayFormationSelect')?.value;
         if (pendingRenamePlayId && val && val.trim()) {
-          renamePlayById(pendingRenamePlayId, val);
+          updatePlayDetailsById(pendingRenamePlayId, val, formKey);
           closeRenameModal();
         } else {
           showToast('Enter a valid play name');
@@ -4476,6 +4567,22 @@
             document.getElementById('sidebarDrawer')?.classList.add('-translate-x-full');
             document.getElementById('sidebarBackdrop')?.classList.add('hidden');
           }
+        });
+
+        btn.addEventListener('dragover', (e) => {
+          if (!draggedPlayId || !isCoachUnlocked) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'move';
+          btn.classList.add('formation-drop-target');
+        });
+        btn.addEventListener('dragleave', () => {
+          btn.classList.remove('formation-drop-target');
+        });
+        btn.addEventListener('drop', (e) => {
+          e.preventDefault();
+          btn.classList.remove('formation-drop-target');
+          if (!draggedPlayId || !isCoachUnlocked) return;
+          movePlayToFormation(draggedPlayId, btn.dataset.formation);
         });
       });
 
