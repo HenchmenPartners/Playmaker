@@ -8,6 +8,10 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- FontAwesome Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Firebase v13.4.0 Compat SDK (App, Auth, Cloud Firestore) -->
+  <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore-compat.js"></script>
   <!-- Google Fonts: Oswald & Inter -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -82,7 +86,7 @@
       }
       header, aside, #bottomToolBar, #floatingCanvasControls, #mobileInspectorSheet,
       #mobileRouteSheet, #mobileMenuModal, #newPlayModal, #saveAsModal, #saveFormationModal,
-      #jsonImportModal, #toastMessage, #activeToolHUD, #subToolbar, .no-print,
+      #jsonImportModal, #coachAuthModal, #renamePlayModal, #toastMessage, #activeToolHUD, #subToolbar, .no-print,
       #printModalControls, #fieldViewContainer, #armBandViewContainer, #coachingNotesDrawer {
         display: none !important;
       }
@@ -192,7 +196,12 @@
               <option value="screen">SCREEN</option>
             </select>
           </div>
-          <span id="activePlayNameHeader" class="text-[11px] text-emerald-400 font-semibold truncate block max-w-[130px] sm:max-w-[200px]">Beast - Tank Wedge Right</span>
+          <div class="flex items-center space-x-1">
+            <span id="activePlayNameHeader" class="text-[11px] text-emerald-400 font-semibold truncate block max-w-[115px] sm:max-w-[185px] cursor-pointer hover:text-emerald-300 transition" title="Click to rename play">Beast - Tank Wedge Right</span>
+            <button id="renameActivePlayBtn" class="text-slate-400 hover:text-amber-300 transition p-0.5 text-[10px] shrink-0" title="Rename Active Play">
+              <i class="fa-solid fa-pen"></i>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -211,19 +220,29 @@
 
     <!-- Desktop Top Actions -->
     <div class="hidden lg:flex items-center space-x-2">
-      <button id="headerNotesToggleBtn" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 text-xs font-semibold flex items-center space-x-1.5 transition active:scale-95 relative" title="Toggle Coaching Notes">
+      <span id="cloudSyncBadge" class="px-2 py-1 rounded-lg bg-slate-950 border border-slate-800 text-[10px] font-bold text-slate-400 flex items-center space-x-1.5" title="Cloud Auto-Save Status">
+        <i id="cloudSyncIcon" class="fa-solid fa-cloud text-slate-500"></i>
+        <span id="cloudSyncText">Local</span>
+      </span>
+
+      <button id="coachAuthBtn" class="px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/50 text-amber-300 text-xs font-bold flex items-center space-x-1.5 transition active:scale-95" title="Coach Sign In to Unlock Editing">
+        <i id="coachAuthIcon" class="fa-solid fa-lock"></i>
+        <span id="coachAuthLabel">Coach Login</span>
+      </button>
+
+      <button id="headerNotesToggleBtn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 text-xs font-semibold flex items-center space-x-1.5 transition active:scale-95 relative" title="Toggle Coaching Notes">
         <i class="fa-solid fa-clipboard-list text-amber-400"></i>
-        <span>Comments</span>
+        <span>Notes</span>
         <span id="notesIndicatorDot" class="w-2 h-2 rounded-full bg-amber-400 hidden"></span>
       </button>
 
-      <button id="newPlayBtn" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold flex items-center space-x-1.5 transition active:scale-95">
+      <button id="newPlayBtn" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold flex items-center space-x-1.5 transition active:scale-95">
         <i class="fa-solid fa-plus text-emerald-400"></i>
-        <span>New Play</span>
+        <span>New</span>
       </button>
-      <button id="savePlayBtn" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center space-x-1.5 transition active:scale-95 shadow">
-        <i class="fa-solid fa-floppy-disk"></i>
-        <span>Save</span>
+      <button id="savePlayBtn" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center space-x-1.5 transition active:scale-95 shadow" title="Auto-saves automatically; click to force sync">
+        <i class="fa-solid fa-cloud-arrow-up"></i>
+        <span>Sync</span>
       </button>
       <button id="saveAsBtn" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-400 text-xs font-semibold flex items-center space-x-1.5 transition active:scale-95">
         <i class="fa-solid fa-copy"></i>
@@ -252,13 +271,16 @@
 
     <!-- Mobile Top Actions -->
     <div class="flex lg:hidden items-center space-x-1.5">
+      <button id="mobileCoachAuthBtn" class="px-2 py-1.5 rounded-lg bg-amber-500/20 border border-amber-500/50 text-amber-300 text-[11px] font-bold flex items-center space-x-1 active:scale-95" title="Coach Login / Lock">
+        <i id="mobileCoachAuthIcon" class="fa-solid fa-lock text-[10px]"></i>
+        <span id="mobileCoachAuthLabel">Lock</span>
+      </button>
       <button id="mobileNotesToggleBtn" class="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 text-amber-400 flex items-center justify-center active:scale-95 relative" title="Coaching Comments">
         <i class="fa-solid fa-clipboard-list text-xs"></i>
         <span id="mobileNotesIndicatorDot" class="w-1.5 h-1.5 rounded-full bg-amber-400 absolute top-1 right-1 hidden"></span>
       </button>
-      <button id="mobileSaveBtn" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold flex items-center space-x-1 active:scale-95">
-        <i class="fa-solid fa-floppy-disk text-xs"></i>
-        <span>Save</span>
+      <button id="mobileSaveBtn" class="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center active:scale-95" title="Sync Now">
+        <i class="fa-solid fa-cloud-arrow-up text-xs"></i>
       </button>
       <button id="mobileMenuBtn" class="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 text-slate-200 flex items-center justify-center active:scale-95">
         <i class="fa-solid fa-ellipsis-vertical text-sm"></i>
@@ -499,10 +521,11 @@
             <textarea id="playNotesTextarea" rows="4" placeholder="Add progression reads, blocking assignments, keys, or ball-carrier rules..." class="w-full bg-slate-950 border border-slate-700/80 rounded-xl p-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 resize-none font-sans leading-relaxed"></textarea>
             <div class="flex items-center justify-between pt-1">
               <span id="notesCharCounter" class="text-[10px] text-slate-400">0 characters</span>
-              <div class="flex items-center space-x-2">
+              <div id="notesEditControls" class="flex items-center space-x-2">
                 <button id="clearNotesBtn" class="text-[11px] text-slate-400 hover:text-red-400 font-semibold transition">Clear</button>
                 <button id="saveNotesDrawerBtn" class="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition active:scale-95 shadow">Apply</button>
               </div>
+              <span id="notesReadOnlyTag" class="hidden text-[10px] font-bold text-amber-400/90"><i class="fa-solid fa-lock mr-1"></i>View Only</span>
             </div>
           </div>
         </div>
@@ -583,6 +606,8 @@
             <button data-quick="run_inside" class="quick-route-chip shrink-0 px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-yellow-500/40 rounded-lg text-xs font-semibold text-yellow-400 active:scale-95">Inside Run</button>
             <button data-quick="run_sweep" class="quick-route-chip shrink-0 px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-yellow-500/40 rounded-lg text-xs font-semibold text-yellow-400 active:scale-95">Sweep Run</button>
             <button data-quick="motion_run" class="quick-route-chip shrink-0 px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-fuchsia-500/40 rounded-lg text-xs font-semibold text-fuchsia-400 active:scale-95">Motion Run</button>
+            <button data-quick="motion_route" class="quick-route-chip shrink-0 px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-fuchsia-500/40 rounded-lg text-xs font-semibold text-fuchsia-400 active:scale-95">Mot Route</button>
+            <button data-quick="motion_block" class="quick-route-chip shrink-0 px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-fuchsia-500/40 rounded-lg text-xs font-semibold text-fuchsia-400 active:scale-95">Mot Block</button>
             <button data-quick="def_rush" class="quick-route-chip shrink-0 px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-red-500/40 rounded-lg text-xs font-semibold text-red-400 active:scale-95">Blitz Rush</button>
             <button data-quick="def_zone" class="quick-route-chip shrink-0 px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 border border-cyan-500/40 rounded-lg text-xs font-semibold text-cyan-400 active:scale-95">Zone Drop</button>
           </div>
@@ -898,6 +923,14 @@
         <button id="closeMobileMenuBtn" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <div class="grid grid-cols-2 gap-2 text-xs pt-1">
+        <button id="mobActionCoachAuth" class="p-2.5 bg-slate-800 rounded-lg text-amber-300 font-semibold flex items-center space-x-2">
+          <i class="fa-solid fa-lock text-amber-400"></i>
+          <span>Coach Login / Lock</span>
+        </button>
+        <button id="mobActionRename" class="p-2.5 bg-slate-800 rounded-lg text-emerald-300 font-semibold flex items-center space-x-2">
+          <i class="fa-solid fa-pen text-emerald-400"></i>
+          <span>Rename Play</span>
+        </button>
         <button id="mobActionNotes" class="p-2.5 bg-slate-800 rounded-lg text-amber-300 font-semibold flex items-center space-x-2">
           <i class="fa-solid fa-clipboard-list text-amber-400"></i>
           <span>Coaching Notes</span>
@@ -938,12 +971,124 @@
     </div>
   </div>
 
+  <!-- MODAL: RENAME PLAY -->
+  <div id="renamePlayModal" class="fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4 hidden backdrop-blur-sm">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-5 shadow-2xl">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <div class="flex items-center space-x-2">
+          <i class="fa-solid fa-pen text-emerald-400 text-sm"></i>
+          <h3 class="text-base font-bold text-white font-chalk">RENAME PLAY</h3>
+        </div>
+        <button id="cancelRenamePlayBtn" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="space-y-3 my-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-400 uppercase mb-1">New Play Name</label>
+          <input id="renamePlayInput" type="text" placeholder="Enter play name..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
+        </div>
+        <p class="text-[11px] text-slate-400">Automatically updates the Playbook Library, active board, and any matching QB Arm Band cards.</p>
+      </div>
+      <div class="flex items-center justify-end space-x-2 pt-2 border-t border-slate-800">
+        <button id="cancelRenamePlayBtn2" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">Cancel</button>
+        <button id="confirmRenamePlayBtn" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">Save Name</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: COACH AUTHENTICATION (FIREBASE) -->
+  <div id="coachAuthModal" class="fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4 hidden backdrop-blur-sm">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-md p-5 shadow-2xl">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <div class="flex items-center space-x-2">
+          <i class="fa-solid fa-shield-halved text-amber-400 text-sm"></i>
+          <h3 class="text-base font-bold text-white font-chalk">COACH ACCESS &amp; CLOUD SYNC</h3>
+        </div>
+        <button id="closeCoachAuthBtn" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <!-- Signed-out View -->
+      <div id="coachAuthSignedOutView" class="space-y-3.5 my-4">
+        <div id="firebaseNotConfiguredBanner" class="hidden p-3 rounded-xl bg-amber-950/60 border border-amber-600/50 text-xs text-amber-200 space-y-2">
+          <div class="font-bold text-amber-300 flex items-center space-x-1.5">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+            <span>Firebase Not Connected Yet</span>
+          </div>
+          <p class="text-[11px] leading-relaxed text-amber-100/90">
+            Paste your project keys into <code class="bg-slate-950 px-1 py-0.5 rounded text-amber-300">FIREBASE_CONFIG</code> near the top of the script to enable real coach passwords and live cloud sync.
+          </p>
+          <button id="enableLocalPreviewBtn" type="button" class="w-full py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition active:scale-95">
+            Unlock Local Editing (This Device Only)
+          </button>
+        </div>
+
+        <form id="coachLoginForm" class="space-y-3">
+          <p class="text-xs text-slate-400">Anyone can view, animate, and print plays. Sign in with your Firebase Coach account to edit plays and auto-save to the cloud.</p>
+          <div>
+            <label class="block text-xs font-bold text-slate-400 uppercase mb-1">Coach Email</label>
+            <input id="coachEmailInput" type="email" autocomplete="username" placeholder="coach@example.com" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-400 uppercase mb-1">Password</label>
+            <input id="coachPasswordInput" type="password" autocomplete="current-password" placeholder="••••••••" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
+          </div>
+          <div id="coachAuthError" class="hidden text-xs text-red-400 bg-red-950/50 border border-red-800/60 rounded-lg px-3 py-2"></div>
+          <div class="flex items-center justify-end space-x-2 pt-2 border-t border-slate-800">
+            <button type="button" id="cancelCoachAuthBtn" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold">Stay View-Only</button>
+            <button type="submit" id="confirmCoachLoginBtn" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center space-x-1.5">
+              <i class="fa-solid fa-unlock"></i>
+              <span>Unlock Editing</span>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Signed-in View -->
+      <div id="coachAuthSignedInView" class="hidden space-y-3.5 my-4">
+        <div class="p-3 rounded-xl bg-emerald-950/50 border border-emerald-600/40 flex items-center space-x-3">
+          <div class="w-9 h-9 rounded-full bg-emerald-600 flex items-center justify-center text-white shrink-0">
+            <i class="fa-solid fa-unlock"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-emerald-300">Coach Editing Unlocked</div>
+            <div id="signedInCoachEmailText" class="text-[11px] text-slate-300 truncate">coach@example.com</div>
+          </div>
+        </div>
+        <p class="text-xs text-slate-400">All player moves, routes, renames, notes, and wristband edits save automatically.</p>
+        <div class="flex flex-col space-y-2 pt-1">
+          <button id="forcePushCloudBtn" type="button" class="w-full py-2 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 text-xs font-bold flex items-center justify-center space-x-1.5 transition">
+            <i class="fa-solid fa-cloud-arrow-up"></i>
+            <span>Push Local Playbook to Cloud Now</span>
+          </button>
+          <button id="signOutCoachBtn" type="button" class="w-full py-2 px-3 rounded-lg bg-red-950/70 hover:bg-red-900/80 border border-red-700/60 text-red-300 text-xs font-bold flex items-center justify-center space-x-1.5 transition">
+            <i class="fa-solid fa-lock"></i>
+            <span>Lock Playbook (Sign Out)</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- TOAST NOTIFICATION -->
   <div id="toastMessage" class="fixed bottom-16 sm:bottom-6 left-1/2 -translate-x-1/2 bg-slate-900/95 border border-slate-700 text-white text-xs font-semibold px-4 py-2 rounded-full shadow-2xl z-50 pointer-events-none opacity-0 transition-opacity duration-200">
     Notification
   </div>
 
   <script>
+    // =========================================================================
+    // FIREBASE CLOUD CONFIG — Replace the placeholder strings below with your
+    // Firebase Web App config from Firebase Console -> Project Settings.
+    // =========================================================================
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyBTCxSPCBNJ_PVnL2sc5QrHuZq1Xn0lyao",
+      authDomain: "playmaker-bce46.firebaseapp.com",
+      projectId: "playmaker-bce46",
+      storageBucket: "playmaker-bce46.firebasestorage.app",
+      messagingSenderId: "794604253996",
+      appId: "1:794604253996:web:17f5480c273e722325f289",
+      measurementId: "G-XEQ0L3JBYW"
+    };
+    const FIREBASE_PLAYBOOK_DOC = "playbooks/main";
+
     // EXPANDED & SPACED FORMATION PRESETS (WIDER LINE SPLITS & CLEARER BACKFIELD DEPTHS)
     const FORMATION_PRESETS = {
       single_wing_beast: {
@@ -1459,8 +1604,362 @@
     let simStartTime = null;
     const SIM_DURATION = 3500;
 
+    let currentPlayId = null;
+    let didDragPlayer = false;
+    let pendingRenamePlayId = null;
+
+    // Firebase Auth & Cloud Auto-Save State
+    let isFirebaseConfigured = false;
+    let fbAuth = null;
+    let fbDb = null;
+    let isCoachUnlocked = false;
+    let isLocalPreviewMode = false;
+    let currentCoachEmail = null;
+    let cloudSaveTimer = null;
+    let localAutoSaveTimer = null;
+    let lastLocalCloudPushAt = 0;
+    let hasReceivedInitialCloudSnapshot = false;
+    let cloudDocExists = false;
+    let firestoreUnsubscribe = null;
+
     const canvas = document.getElementById('fieldCanvas');
     const ctx = canvas.getContext('2d');
+
+    function setCloudSyncStatus(state, detail = '') {
+      const badge = document.getElementById('cloudSyncBadge');
+      const icon = document.getElementById('cloudSyncIcon');
+      const text = document.getElementById('cloudSyncText');
+      if (!badge || !icon || !text) return;
+
+      if (state === 'saving') {
+        badge.className = 'px-2 py-1 rounded-lg bg-sky-950/80 border border-sky-700/60 text-[10px] font-bold text-sky-300 flex items-center space-x-1.5';
+        icon.className = 'fa-solid fa-spinner fa-spin text-sky-400';
+        text.textContent = 'Saving...';
+      } else if (state === 'synced') {
+        badge.className = 'px-2 py-1 rounded-lg bg-emerald-950/70 border border-emerald-700/50 text-[10px] font-bold text-emerald-300 flex items-center space-x-1.5';
+        icon.className = 'fa-solid fa-circle-check text-emerald-400';
+        text.textContent = detail || 'Synced';
+      } else if (state === 'error') {
+        badge.className = 'px-2 py-1 rounded-lg bg-red-950/80 border border-red-700/60 text-[10px] font-bold text-red-300 flex items-center space-x-1.5';
+        icon.className = 'fa-solid fa-triangle-exclamation text-red-400';
+        text.textContent = detail || 'Sync Error';
+      } else {
+        badge.className = 'px-2 py-1 rounded-lg bg-slate-950 border border-slate-800 text-[10px] font-bold text-slate-400 flex items-center space-x-1.5';
+        icon.className = 'fa-solid fa-hard-drive text-slate-500';
+        text.textContent = detail || 'Local';
+      }
+    }
+
+    function updateAuthUI() {
+      const btn = document.getElementById('coachAuthBtn');
+      const icon = document.getElementById('coachAuthIcon');
+      const label = document.getElementById('coachAuthLabel');
+      const mobBtn = document.getElementById('mobileCoachAuthBtn');
+      const mobIcon = document.getElementById('mobileCoachAuthIcon');
+      const mobLabel = document.getElementById('mobileCoachAuthLabel');
+
+      if (isCoachUnlocked) {
+        if (btn) btn.className = 'px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/60 text-emerald-300 text-xs font-bold flex items-center space-x-1.5 transition active:scale-95';
+        if (icon) icon.className = 'fa-solid fa-unlock';
+        if (label) label.textContent = isLocalPreviewMode ? 'Local Edit' : 'Coach Mode';
+        if (mobBtn) mobBtn.className = 'px-2 py-1.5 rounded-lg bg-emerald-600/25 border border-emerald-500/60 text-emerald-300 text-[11px] font-bold flex items-center space-x-1 active:scale-95';
+        if (mobIcon) mobIcon.className = 'fa-solid fa-unlock text-[10px]';
+        if (mobLabel) mobLabel.textContent = 'Edit';
+      } else {
+        if (btn) btn.className = 'px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/50 text-amber-300 text-xs font-bold flex items-center space-x-1.5 transition active:scale-95';
+        if (icon) icon.className = 'fa-solid fa-lock';
+        if (label) label.textContent = 'Coach Login';
+        if (mobBtn) mobBtn.className = 'px-2 py-1.5 rounded-lg bg-amber-500/20 border border-amber-500/50 text-amber-300 text-[11px] font-bold flex items-center space-x-1 active:scale-95';
+        if (mobIcon) mobIcon.className = 'fa-solid fa-lock text-[10px]';
+        if (mobLabel) mobLabel.textContent = 'View';
+      }
+
+      // Notes drawer read-only toggle
+      const notesTextarea = document.getElementById('playNotesTextarea');
+      const notesEditControls = document.getElementById('notesEditControls');
+      const notesReadOnlyTag = document.getElementById('notesReadOnlyTag');
+      if (notesTextarea) notesTextarea.readOnly = !isCoachUnlocked;
+      if (notesEditControls) notesEditControls.classList.toggle('hidden', !isCoachUnlocked);
+      if (notesReadOnlyTag) notesReadOnlyTag.classList.toggle('hidden', isCoachUnlocked);
+
+      // Inspector label input lock
+      const inspRoleInput = document.getElementById('inspRoleInput');
+      if (inspRoleInput) inspRoleInput.disabled = !isCoachUnlocked;
+
+      // Play type select visual hint
+      const playTypeSelect = document.getElementById('activePlayTypeSelect');
+      if (playTypeSelect) playTypeSelect.title = isCoachUnlocked ? 'Change Play Scheme' : 'Coach login required to change play scheme';
+
+      // Refresh sidebar draggable state & HUD
+      refreshSavedPlaysList();
+      updateHUDStatus();
+    }
+
+    function openCoachAuthModal() {
+      const modal = document.getElementById('coachAuthModal');
+      const signedOutView = document.getElementById('coachAuthSignedOutView');
+      const signedInView = document.getElementById('coachAuthSignedInView');
+      const notConfBanner = document.getElementById('firebaseNotConfiguredBanner');
+      const loginForm = document.getElementById('coachLoginForm');
+      const errBox = document.getElementById('coachAuthError');
+      const emailDisplay = document.getElementById('signedInCoachEmailText');
+      const forcePushBtn = document.getElementById('forcePushCloudBtn');
+
+      if (errBox) {
+        errBox.textContent = '';
+        errBox.classList.add('hidden');
+      }
+
+      if (isCoachUnlocked) {
+        signedOutView?.classList.add('hidden');
+        signedInView?.classList.remove('hidden');
+        if (emailDisplay) {
+          emailDisplay.textContent = isLocalPreviewMode ? 'Local Preview Mode (Browser Only)' : (currentCoachEmail || 'Signed in Coach');
+        }
+        if (forcePushBtn) forcePushBtn.classList.toggle('hidden', !isFirebaseConfigured);
+      } else {
+        signedInView?.classList.add('hidden');
+        signedOutView?.classList.remove('hidden');
+        if (notConfBanner) notConfBanner.classList.toggle('hidden', isFirebaseConfigured);
+        if (loginForm) loginForm.classList.toggle('hidden', !isFirebaseConfigured);
+      }
+
+      modal?.classList.remove('hidden');
+      if (!isCoachUnlocked && isFirebaseConfigured) {
+        setTimeout(() => document.getElementById('coachEmailInput')?.focus(), 50);
+      }
+    }
+
+    function requireCoachAuth(actionName = 'edit plays') {
+      if (isCoachUnlocked) return true;
+      showToast(`View-Only Mode: Coach login required to ${actionName}`);
+      openCoachAuthModal();
+      return false;
+    }
+
+    function initFirebase() {
+      const hasRealKey = FIREBASE_CONFIG &&
+        FIREBASE_CONFIG.apiKey &&
+        !FIREBASE_CONFIG.apiKey.startsWith('PASTE_') &&
+        FIREBASE_CONFIG.projectId &&
+        !FIREBASE_CONFIG.projectId.startsWith('PASTE_');
+
+      if (!hasRealKey || typeof firebase === 'undefined') {
+        isFirebaseConfigured = false;
+        setCloudSyncStatus('local', 'Local Only');
+        updateAuthUI();
+        return;
+      }
+
+      try {
+        if (!firebase.apps.length) {
+          firebase.initializeApp(FIREBASE_CONFIG);
+        }
+        fbAuth = firebase.auth();
+        fbDb = firebase.firestore();
+        isFirebaseConfigured = true;
+        setCloudSyncStatus('saving', 'Connecting...');
+
+        fbAuth.onAuthStateChanged((user) => {
+          isLocalPreviewMode = false;
+          isCoachUnlocked = !!user;
+          currentCoachEmail = user ? user.email : null;
+          updateAuthUI();
+          if (user) {
+            showToast(`Unlocked Coach Mode (${user.email})`);
+            if (hasReceivedInitialCloudSnapshot && !cloudDocExists) {
+              pushPlaybookToCloud(true);
+            }
+          }
+        });
+
+        // Real-time cloud playbook listener
+        firestoreUnsubscribe = fbDb.doc(FIREBASE_PLAYBOOK_DOC).onSnapshot((docSnap) => {
+          if (docSnap.metadata && docSnap.metadata.hasPendingWrites) return;
+
+          if (!docSnap.exists) {
+            cloudDocExists = false;
+            hasReceivedInitialCloudSnapshot = true;
+            setCloudSyncStatus('synced', 'Cloud Ready');
+            // If coach is signed in and cloud is empty, seed cloud with current playbook
+            if (isCoachUnlocked) {
+              pushPlaybookToCloud(true);
+            }
+            return;
+          }
+
+          cloudDocExists = true;
+          const data = docSnap.data();
+          if (!data) return;
+
+          // Avoid overwriting canvas mid-drag or immediately after our own save
+          if ((Date.now() - lastLocalCloudPushAt < 1800) && (isDragging || isDrawing)) {
+            setCloudSyncStatus('synced', 'Synced');
+            return;
+          }
+
+          if (Array.isArray(data.plays) && data.plays.length > 0) {
+            savePlaysToStorage(data.plays);
+          }
+          if (data.customFormations && typeof data.customFormations === 'object') {
+            saveCustomFormations(data.customFormations);
+          }
+          if (Array.isArray(data.armband) && data.armband.length === 8) {
+            saveArmBandSlots(data.armband);
+          }
+
+          populateFormationDropdowns();
+          refreshSavedPlaysList();
+          setupArmBandEditor();
+
+          // Load or refresh active play if not actively drawing/dragging
+          if (!isDragging && !isDrawing && Array.isArray(data.plays) && data.plays.length > 0) {
+            const match = data.plays.find(p => p.id === currentPlayId) || data.plays[0];
+            if (match && (!hasReceivedInitialCloudSnapshot || (Date.now() - lastLocalCloudPushAt > 2500))) {
+              loadPlayIntoEditor(match, true);
+            }
+          }
+
+          hasReceivedInitialCloudSnapshot = true;
+          setCloudSyncStatus('synced', 'Cloud Synced');
+        }, (err) => {
+          console.error('Firestore listener error:', err);
+          setCloudSyncStatus('error', 'Offline');
+        });
+      } catch (e) {
+        console.error('Firebase init failed:', e);
+        isFirebaseConfigured = false;
+        setCloudSyncStatus('error', 'Config Err');
+        updateAuthUI();
+      }
+    }
+
+    function pushPlaybookToCloud(immediate = false) {
+      if (!isCoachUnlocked) return;
+      if (!isFirebaseConfigured || !fbDb || isLocalPreviewMode) {
+        setCloudSyncStatus('local', 'Auto-saved');
+        return;
+      }
+
+      const executePush = () => {
+        setCloudSyncStatus('saving');
+        lastLocalCloudPushAt = Date.now();
+        const payload = {
+          version: '8.0',
+          updatedAt: Date.now(),
+          updatedBy: currentCoachEmail || 'coach',
+          plays: loadSavedPlays(),
+          customFormations: loadCustomFormations(),
+          armband: loadArmBandSlots()
+        };
+
+        fbDb.doc(FIREBASE_PLAYBOOK_DOC).set(payload)
+          .then(() => {
+            cloudDocExists = true;
+            setCloudSyncStatus('synced', 'Auto-saved');
+          })
+          .catch((err) => {
+            console.error('Cloud save failed:', err);
+            setCloudSyncStatus('error', 'Save Failed');
+            showToast('Cloud save failed — check Firestore rules');
+          });
+      };
+
+      clearTimeout(cloudSaveTimer);
+      if (immediate) {
+        executePush();
+      } else {
+        setCloudSyncStatus('saving');
+        cloudSaveTimer = setTimeout(executePush, 750);
+      }
+    }
+
+    function scheduleAutoSave(immediate = false) {
+      if (!isCoachUnlocked) return;
+
+      const runSave = () => {
+        saveCurrentPlay(true);
+        pushPlaybookToCloud(immediate);
+      };
+
+      clearTimeout(localAutoSaveTimer);
+      if (immediate) {
+        runSave();
+      } else {
+        localAutoSaveTimer = setTimeout(runSave, 250);
+      }
+    }
+
+    function openRenamePlayModal(playId = null) {
+      if (!requireCoachAuth('rename plays')) return;
+      const targetId = playId || currentPlayId;
+      const plays = loadSavedPlays();
+      let play = plays.find(p => p.id === targetId);
+
+      // If active play hasn't been saved yet, save it first
+      if (!play && !playId) {
+        saveCurrentPlay(true);
+        const refreshed = loadSavedPlays();
+        play = refreshed.find(p => p.id === currentPlayId);
+      }
+      if (!play) return;
+
+      pendingRenamePlayId = play.id;
+      const input = document.getElementById('renamePlayInput');
+      if (input) {
+        input.value = play.name;
+      }
+      document.getElementById('renamePlayModal')?.classList.remove('hidden');
+      setTimeout(() => {
+        if (input) {
+          input.focus();
+          input.select();
+        }
+      }, 40);
+    }
+
+    function renamePlayById(playId, newName) {
+      if (!requireCoachAuth('rename plays')) return;
+      const cleaned = (newName || '').trim();
+      if (!cleaned) {
+        showToast('Play name cannot be empty');
+        return;
+      }
+
+      const plays = loadSavedPlays();
+      const idx = plays.findIndex(p => p.id === playId);
+      if (idx < 0) return;
+
+      plays[idx].name = cleaned;
+      savePlaysToStorage(plays);
+
+      // Update any matching QB Arm Band cards automatically
+      const armBandData = loadArmBandSlots();
+      let armChanged = false;
+      for (let c = 0; c < armBandData.length; c++) {
+        if (!Array.isArray(armBandData[c])) continue;
+        for (let s = 0; s < armBandData[c].length; s++) {
+          if (armBandData[c][s] && armBandData[c][s].playId === playId) {
+            armBandData[c][s].name = cleaned;
+            armChanged = true;
+          }
+        }
+      }
+      if (armChanged) {
+        syncArmBandCards(armBandData);
+        saveArmBandSlots(armBandData);
+        setupArmBandEditor();
+      }
+
+      if (playId === currentPlayId) {
+        const header = document.getElementById('activePlayNameHeader');
+        if (header) header.textContent = cleaned;
+      }
+
+      refreshSavedPlaysList();
+      pushPlaybookToCloud(true);
+      showToast(`Renamed play to "${cleaned}"`);
+    }
 
     function setPlayNotes(text) {
       currentPlayNotes = (text || '').trim();
@@ -2112,7 +2611,7 @@
         if (previewPts.length >= 2) {
           drawRoute(ctx, {
             type: activeRouteType,
-            cap: activeRouteType === 'block' ? 'tbar' : ((activeRouteType === 'carrier' || activeRouteType === 'motion_run') ? 'ball' : (activeRouteType === 'zone' ? 'zone' : 'arrow')),
+            cap: (activeRouteType === 'block' || activeRouteType === 'motion_block') ? 'tbar' : ((activeRouteType === 'carrier' || activeRouteType === 'motion_run') ? 'ball' : (activeRouteType === 'zone' ? 'zone' : 'arrow')),
             points: previewPts
           }, selectedPlayer.x, selectedPlayer.y);
         }
@@ -2231,6 +2730,7 @@
           points: [...currentDrawingPoints]
         };
         showToast(`Route assigned to ${selectedPlayer.label}`);
+        scheduleAutoSave(false);
       } else {
         showToast("Route cancelled");
       }
@@ -2254,11 +2754,13 @@
       const hit = findClosestPlayer(pos);
 
       if (activeTool === 'erase') {
+        if (!requireCoachAuth('erase routes')) return;
         if (hit && hit.route) {
           saveHistory();
           triggerHaptic();
           hit.route = null;
           showToast(`Erased route for ${hit.label}`);
+          scheduleAutoSave(false);
           render();
         }
         return;
@@ -2268,11 +2770,22 @@
         if (isDrawing) finishDrawingRoute();
 
         if (hit) {
+          if (!isCoachUnlocked) {
+            // In View-Only mode, allow smooth panning without accidental edits
+            selectedPlayer = null;
+            updateInspector();
+            isPanningCamera = true;
+            panStart = { x: pos.canvasX - viewTransform.offsetX, y: pos.canvasY - viewTransform.offsetY };
+            showToast('View-Only Mode — click Coach Login to move players');
+            render();
+            return;
+          }
           triggerHaptic();
           selectedPlayer = hit;
           updateInspector();
           saveHistory();
           isDragging = true;
+          didDragPlayer = false;
           dragOffset = { x: hit.x - pos.x, y: hit.y - pos.y };
         } else {
           selectedPlayer = null;
@@ -2283,6 +2796,8 @@
         render();
         return;
       }
+
+      if (!requireCoachAuth('draw on the field')) return;
 
       if (!isDrawing) {
         if (hit) {
@@ -2342,6 +2857,7 @@
         const newY = pos.y + dragOffset.y;
         const dx = newX - selectedPlayer.x;
         const dy = newY - selectedPlayer.y;
+        if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) didDragPlayer = true;
 
         selectedPlayer.x = newX;
         selectedPlayer.y = newY;
@@ -2365,7 +2881,13 @@
 
     function onPointerUp() {
       isPanningCamera = false;
-      if (isDragging) isDragging = false;
+      if (isDragging) {
+        isDragging = false;
+        if (didDragPlayer) {
+          didDragPlayer = false;
+          scheduleAutoSave(false);
+        }
+      }
     }
 
     canvas.addEventListener('mousedown', (e) => {
@@ -2484,6 +3006,7 @@
     });
 
     function applyQuickRoutePreset(presetName) {
+      if (!requireCoachAuth('assign routes')) return;
       if (!selectedPlayer) return;
       saveHistory();
       triggerHaptic();
@@ -2586,6 +3109,23 @@
           points.push({ x: px + (sweepDir * 20 * pxPerYard), y: py - (3 * pxPerYard) });
           points.push({ x: px + (sweepDir * 22 * pxPerYard), y: py - (14 * pxPerYard) });
           break;
+        case 'motion_route': {
+          type = 'motion_route';
+          cap = 'arrow';
+          const dir = isRightSide ? -1 : 1;
+          points.push({ x: px + (dir * 12 * pxPerYard), y: py + (1 * pxPerYard) });
+          points.push({ x: px + (dir * 13 * pxPerYard), y: py - (7 * pxPerYard) });
+          points.push({ x: px + (dir * 19 * pxPerYard), y: py - (13 * pxPerYard) });
+          break;
+        }
+        case 'motion_block': {
+          type = 'motion_block';
+          cap = 'tbar';
+          const dir = isRightSide ? -1 : 1;
+          points.push({ x: px + (dir * 10 * pxPerYard), y: py + (1 * pxPerYard) });
+          points.push({ x: px + (dir * 13 * pxPerYard), y: py - (3.5 * pxPerYard) });
+          break;
+        }
         case 'def_rush':
           type = 'rush';
           cap = 'arrow';
@@ -2601,10 +3141,12 @@
       selectedPlayer.route = { type, cap, points };
       showToast(`Attached ${presetName.toUpperCase()} to ${selectedPlayer.label}`);
       updateInspector();
+      scheduleAutoSave(false);
       render();
     }
 
     function applyAllLinemenPassPro() {
+      if (!requireCoachAuth('assign O-Line blocks')) return;
       saveHistory();
       triggerHaptic();
       const { pxPerYard } = getFieldMetrics(canvas.height);
@@ -2620,11 +3162,13 @@
           count++;
         }
       });
+      scheduleAutoSave(false);
       render();
       showToast(`Applied Pass Protection to ${count} Linemen`);
     }
 
     function applyLinemenZoneBlock(direction = 'left') {
+      if (!requireCoachAuth('assign O-Line blocks')) return;
       saveHistory();
       triggerHaptic();
       const { pxPerYard } = getFieldMetrics(canvas.height);
@@ -2639,16 +3183,19 @@
           };
         }
       });
+      scheduleAutoSave(false);
       render();
       showToast(`Applied Zone Block ${direction.toUpperCase()} to O-Line`);
     }
 
     function clearAllRoutesOnField() {
+      if (!requireCoachAuth('clear all routes')) return;
       saveHistory();
       triggerHaptic();
       players.forEach(p => { p.route = null; });
       selectedPlayer = null;
       updateInspector();
+      scheduleAutoSave(false);
       render();
       showToast("Cleared all player routes");
     }
@@ -2663,8 +3210,13 @@
 
       if (!hudText) return;
 
+      if (!isCoachUnlocked) {
+        hudText.textContent = 'View-Only Mode (Pan / Zoom / Run Play)';
+        return;
+      }
+
       if (isDrawing) {
-        hudText.textContent = `Click to cut (${currentDrawingPoints.length} node${currentDrawingPoints.length === 1 ? '' : 's'}) &bull; R-Click to Finish`;
+        hudText.textContent = `Click to cut (${currentDrawingPoints.length} node${currentDrawingPoints.length === 1 ? '' : 's'}) • R-Click to Finish`;
         return;
       }
 
@@ -2810,9 +3362,10 @@
       }
 
       filtered.forEach((p, idx) => {
+        const isActive = (p.id === currentPlayId);
         const item = document.createElement('div');
-        item.className = 'play-card-item group p-2 rounded-lg bg-slate-800/80 hover:bg-slate-800 border border-slate-700/80 flex items-center justify-between transition cursor-pointer select-none';
-        item.draggable = true;
+        item.className = `play-card-item group p-2 rounded-lg ${isActive ? 'bg-emerald-950/50 border-emerald-500/70' : 'bg-slate-800/80 hover:bg-slate-800 border-slate-700/80'} border flex items-center justify-between transition cursor-pointer select-none`;
+        item.draggable = isCoachUnlocked;
         item.dataset.playId = p.id;
 
         const typeColor = (p.type === 'run') ? 'text-amber-400' : ((p.type === 'rpo') ? 'text-purple-400' : (p.type === 'screen' ? 'text-teal-400' : 'text-sky-400'));
@@ -2824,7 +3377,7 @@
 
         item.innerHTML = `
           <div class="flex items-center space-x-2 truncate min-w-0 mr-1 flex-1">
-            <span class="drag-handle text-slate-500 hover:text-sky-400 px-1 py-1 cursor-grab" title="Drag to reorder play">
+            <span class="drag-handle text-slate-500 hover:text-sky-400 px-0.5 py-1 ${isCoachUnlocked ? 'cursor-grab' : 'opacity-30 cursor-default'}" title="${isCoachUnlocked ? 'Drag to reorder play' : 'Coach login to reorder'}">
               <i class="fa-solid fa-grip-vertical text-xs"></i>
             </span>
             <i class="fa-solid ${typeIcon} ${typeColor} text-xs shrink-0"></i>
@@ -2836,22 +3389,30 @@
               <div class="text-[10px] text-slate-400 truncate">${resolvePlayFormationName(p)}</div>
             </div>
           </div>
-          <div class="flex items-center space-x-1 shrink-0">
+          <div class="flex items-center space-x-0.5 shrink-0">
+            <button class="rename-play-btn w-5 h-5 rounded hover:bg-emerald-950/70 text-slate-400 hover:text-emerald-300 flex items-center justify-center text-[10px] transition" title="Rename Play">
+              <i class="fa-solid fa-pen"></i>
+            </button>
             <button class="move-play-up-btn w-5 h-5 rounded bg-slate-700/60 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center text-[10px] transition ${isFirst ? 'opacity-25 cursor-not-allowed' : ''}" title="Move Play Up" ${isFirst ? 'disabled' : ''}>
               <i class="fa-solid fa-chevron-up"></i>
             </button>
             <button class="move-play-down-btn w-5 h-5 rounded bg-slate-700/60 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center text-[10px] transition ${isLast ? 'opacity-25 cursor-not-allowed' : ''}" title="Move Play Down" ${isLast ? 'disabled' : ''}>
               <i class="fa-solid fa-chevron-down"></i>
             </button>
-            <button class="delete-play-btn w-5 h-5 rounded hover:bg-red-950/60 text-slate-500 hover:text-red-400 flex items-center justify-center text-[10px] transition ml-1" title="Delete Play">
+            <button class="delete-play-btn w-5 h-5 rounded hover:bg-red-950/60 text-slate-500 hover:text-red-400 flex items-center justify-center text-[10px] transition" title="Delete Play">
               <i class="fa-solid fa-trash"></i>
             </button>
           </div>
         `;
 
         item.addEventListener('click', (e) => {
-          if (e.target.closest('.delete-play-btn') || e.target.closest('.move-play-up-btn') || e.target.closest('.move-play-down-btn') || e.target.closest('.drag-handle')) return;
+          if (e.target.closest('.rename-play-btn') || e.target.closest('.delete-play-btn') || e.target.closest('.move-play-up-btn') || e.target.closest('.move-play-down-btn') || e.target.closest('.drag-handle')) return;
           loadPlayIntoEditor(p);
+        });
+
+        item.querySelector('.rename-play-btn')?.addEventListener('click', (e) => {
+          e.stopPropagation();
+          openRenamePlayModal(p.id);
         });
 
         item.querySelector('.move-play-up-btn')?.addEventListener('click', (e) => {
@@ -2870,6 +3431,7 @@
         });
 
         item.addEventListener('dragstart', (e) => {
+          if (!isCoachUnlocked) { e.preventDefault(); return; }
           draggedPlayId = p.id;
           e.dataTransfer.effectAllowed = 'move';
           e.dataTransfer.setData('text/plain', p.id);
@@ -2919,6 +3481,7 @@
     }
 
     function reorderPlayToTarget(sourcePlayId, targetPlayId, placeBefore = true) {
+      if (!requireCoachAuth('reorder plays')) return;
       const allPlays = loadSavedPlays();
       const sourceIdx = allPlays.findIndex(p => p.id === sourcePlayId);
       if (sourceIdx < 0) return;
@@ -2936,10 +3499,12 @@
       savePlaysToStorage(allPlays);
       triggerHaptic();
       refreshSavedPlaysList();
+      pushPlaybookToCloud(true);
       showToast(`Reordered "${movedPlay.name}"`);
     }
 
     function movePlayOrder(playId, direction) {
+      if (!requireCoachAuth('reorder plays')) return;
       const allPlays = loadSavedPlays();
       const currentFiltered = (activeFormationFilter === 'ALL')
         ? allPlays
@@ -2964,14 +3529,16 @@
         savePlaysToStorage(allPlays);
         triggerHaptic();
         refreshSavedPlaysList();
+        pushPlaybookToCloud(true);
         showToast("Reordered play list");
       }
     }
 
-    function loadPlayIntoEditor(playData) {
-      saveHistory();
+    function loadPlayIntoEditor(playData, silent = false) {
+      if (!silent) saveHistory();
       const center = getFieldCenter();
 
+      currentPlayId = playData.id || ('play_' + Date.now());
       currentFormationKey = playData.formationKey || 'single_wing_beast';
       currentFormationName = resolvePlayFormationName(playData);
       currentPlayType = playData.type || 'run';
@@ -3005,20 +3572,24 @@
         }
       }
 
-      setFormationFilter(currentFormationKey);
+      if (activeFormationFilter !== 'ALL' && activeFormationFilter !== currentFormationKey) {
+        setFormationFilter(currentFormationKey);
+      } else {
+        refreshSavedPlaysList();
+      }
       document.getElementById('activePlayNameHeader').textContent = playData.name;
-      showToast(`Loaded "${playData.name}"`);
+      if (!silent) showToast(`Loaded "${playData.name}"`);
       render();
     }
 
-    function getRelativePlayData(nameOverride = null, targetFormationKey = null) {
+    function getRelativePlayData(nameOverride = null, targetFormationKey = null, idOverride = null) {
       const center = getFieldCenter();
       const name = nameOverride || document.getElementById('activePlayNameHeader').textContent || 'Untitled Play';
       const formKey = targetFormationKey || currentFormationKey;
       const formName = getFormationName(formKey);
 
       return {
-        id: 'play_' + Date.now(),
+        id: idOverride || ('play_' + Date.now()),
         name: name,
         formationKey: formKey,
         formationName: formName,
@@ -3041,41 +3612,57 @@
       };
     }
 
-    function saveCurrentPlay() {
+    function saveCurrentPlay(silent = false) {
+      if (!silent && !requireCoachAuth('save plays')) return;
+      if (!isCoachUnlocked) return;
+
       const drawerNotes = document.getElementById('playNotesTextarea')?.value;
       if (drawerNotes !== undefined) currentPlayNotes = drawerNotes.trim();
 
       const plays = loadSavedPlays();
       const currentName = document.getElementById('activePlayNameHeader').textContent;
-      const existingIdx = plays.findIndex(p => p.name === currentName && p.formationKey === currentFormationKey);
+      let existingIdx = currentPlayId ? plays.findIndex(p => p.id === currentPlayId) : -1;
+      if (existingIdx < 0) {
+        existingIdx = plays.findIndex(p => p.name === currentName && p.formationKey === currentFormationKey);
+      }
 
-      const playData = getRelativePlayData(currentName, currentFormationKey);
+      const playId = existingIdx >= 0 ? plays[existingIdx].id : (currentPlayId || ('play_' + Date.now()));
+      currentPlayId = playId;
+      const playData = getRelativePlayData(currentName, currentFormationKey, playId);
 
       if (existingIdx >= 0) {
-        plays[existingIdx] = { ...playData, id: plays[existingIdx].id };
-        showToast(`Saved updates to "${currentName}"`);
+        plays[existingIdx] = playData;
+        if (!silent) showToast(`Synced "${currentName}"`);
       } else {
         plays.unshift(playData);
-        showToast(`Saved new play "${currentName}"`);
+        if (!silent) showToast(`Saved new play "${currentName}"`);
       }
 
       savePlaysToStorage(plays);
       populateFormationDropdowns();
       refreshSavedPlaysList();
       updateNotesIndicators();
+      if (!silent) pushPlaybookToCloud(true);
     }
 
     function deletePlayRecord(playId) {
+      if (!requireCoachAuth('delete plays')) return;
       let plays = loadSavedPlays();
       const target = plays.find(p => p.id === playId);
       if (!target) return;
       plays = plays.filter(p => p.id !== playId);
       savePlaysToStorage(plays);
-      showToast(`Deleted play "${target.name}"`);
+      if (playId === currentPlayId && plays.length > 0) {
+        loadPlayIntoEditor(plays[0], true);
+      }
+      populateFormationDropdowns();
       refreshSavedPlaysList();
+      pushPlaybookToCloud(true);
+      showToast(`Deleted play "${target.name}"`);
     }
 
-    function flipFieldHorizontally() {
+    function flipFieldHorizontally(skipAutoSave = false) {
+      if (!requireCoachAuth('flip plays')) return;
       saveHistory();
       triggerHaptic();
       const center = getFieldCenter();
@@ -3103,6 +3690,7 @@
         header.textContent = name;
       }
 
+      if (!skipAutoSave) scheduleAutoSave(false);
       showToast("Flipped play horizontally");
       render();
     }
@@ -3141,6 +3729,10 @@
         `;
 
         row.querySelector('.armband-slot-select').addEventListener('change', (e) => {
+          if (!requireCoachAuth('edit the QB Arm Band')) {
+            e.target.value = assigned ? assigned.playId : '';
+            return;
+          }
           const pId = e.target.value;
           const found = allPlays.find(p => p.id === pId);
           currentCard[i] = found ? {
@@ -3153,6 +3745,7 @@
           armBandData[sourceCardIdx] = currentCard;
           syncArmBandCards(armBandData);
           saveArmBandSlots(armBandData);
+          pushPlaybookToCloud(true);
           renderArmBandPreview();
         });
 
@@ -3309,11 +3902,17 @@
                 <i class="fa-solid fa-trash"></i>
               </button>
             `;
-            btn.querySelector('.load-custom-form').addEventListener('click', () => loadFormation(k));
+            btn.querySelector('.load-custom-form').addEventListener('click', () => {
+              if (!requireCoachAuth('load formations')) return;
+              loadFormation(k);
+              scheduleAutoSave(false);
+            });
             btn.querySelector('.delete-custom-form').addEventListener('click', () => {
+              if (!requireCoachAuth('delete custom formations')) return;
               delete customs[k];
               saveCustomFormations(customs);
               populateFormationDropdowns();
+              pushPlaybookToCloud(true);
               showToast("Deleted custom formation");
             });
             customContainer.appendChild(btn);
@@ -3351,6 +3950,7 @@
     }
 
     function undoLastAction() {
+      if (!requireCoachAuth('undo changes')) return;
       if (historyStack.length === 0) {
         showToast("Nothing to undo");
         return;
@@ -3360,6 +3960,7 @@
       players = JSON.parse(prev);
       selectedPlayer = null;
       updateInspector();
+      scheduleAutoSave(false);
       render();
       showToast("Undone last action");
     }
@@ -3543,6 +4144,7 @@
       });
 
       function setActiveTool(tool) {
+        if (tool !== 'select' && !requireCoachAuth('use drawing tools')) return;
         if (isDrawing) finishDrawingRoute();
         activeTool = tool;
         document.querySelectorAll('.tool-btn, .mobile-tool-btn').forEach(btn => {
@@ -3581,26 +4183,32 @@
 
       const notesTextarea = document.getElementById('playNotesTextarea');
       notesTextarea?.addEventListener('input', () => {
+        if (!isCoachUnlocked) return;
         currentPlayNotes = notesTextarea.value.trim();
         updateNotesCounter();
         updateNotesIndicators();
+        scheduleAutoSave(false);
       });
 
       document.getElementById('clearNotesBtn')?.addEventListener('click', () => {
+        if (!requireCoachAuth('clear coaching notes')) return;
         if (notesTextarea) notesTextarea.value = '';
         currentPlayNotes = '';
         updateNotesCounter();
         updateNotesIndicators();
+        scheduleAutoSave(true);
         showToast("Cleared notes");
       });
 
       document.getElementById('saveNotesDrawerBtn')?.addEventListener('click', () => {
+        if (!requireCoachAuth('edit coaching notes')) return;
         if (notesTextarea) currentPlayNotes = notesTextarea.value.trim();
-        saveCurrentPlay();
+        saveCurrentPlay(false);
         toggleNotesDrawer(false);
       });
 
       document.getElementById('mobileRouteTreeBtn')?.addEventListener('click', () => {
+        if (!requireCoachAuth('open the Route Tree')) return;
         if (!selectedPlayer) {
           selectedPlayer = players.find(p => p.type === 'offense' && !p.isLine) || players[0];
           updateInspector();
@@ -3610,10 +4218,12 @@
       });
 
       document.getElementById('sheetClearRouteBtn')?.addEventListener('click', () => {
+        if (!requireCoachAuth('clear routes')) return;
         if (selectedPlayer) {
           saveHistory();
           selectedPlayer.route = null;
           showToast(`Cleared route for ${selectedPlayer.label}`);
+          scheduleAutoSave(false);
           render();
         }
       });
@@ -3639,18 +4249,22 @@
       });
 
       document.getElementById('inspClearRouteBtn')?.addEventListener('click', () => {
+        if (!requireCoachAuth('clear routes')) return;
         if (selectedPlayer) {
           saveHistory();
           selectedPlayer.route = null;
           showToast(`Cleared route for ${selectedPlayer.label}`);
           updateInspector();
+          scheduleAutoSave(false);
           render();
         }
       });
 
       document.getElementById('inspRoleInput')?.addEventListener('change', (e) => {
+        if (!requireCoachAuth('rename player labels')) return;
         if (selectedPlayer) {
           selectedPlayer.label = e.target.value.toUpperCase();
+          scheduleAutoSave(false);
           render();
         }
       });
@@ -3674,6 +4288,14 @@
       document.getElementById('mobileMenuBtn')?.addEventListener('click', () => mobileMenu?.classList.remove('hidden'));
       document.getElementById('closeMobileMenuBtn')?.addEventListener('click', () => mobileMenu?.classList.add('hidden'));
 
+      document.getElementById('mobActionCoachAuth')?.addEventListener('click', () => {
+        mobileMenu?.classList.add('hidden');
+        openCoachAuthModal();
+      });
+      document.getElementById('mobActionRename')?.addEventListener('click', () => {
+        mobileMenu?.classList.add('hidden');
+        openRenamePlayModal(currentPlayId);
+      });
       document.getElementById('mobActionNotes')?.addEventListener('click', () => {
         mobileMenu?.classList.add('hidden');
         toggleNotesDrawer(true);
@@ -3719,9 +4341,110 @@
         else runSimulation();
       });
 
-      document.getElementById('savePlayBtn')?.addEventListener('click', saveCurrentPlay);
-      document.getElementById('mobileSaveBtn')?.addEventListener('click', saveCurrentPlay);
-      document.getElementById('flipPlayBtn')?.addEventListener('click', flipFieldHorizontally);
+      document.getElementById('savePlayBtn')?.addEventListener('click', () => saveCurrentPlay(false));
+      document.getElementById('mobileSaveBtn')?.addEventListener('click', () => saveCurrentPlay(false));
+      document.getElementById('flipPlayBtn')?.addEventListener('click', () => flipFieldHorizontally(false));
+
+      // Header rename triggers
+      document.getElementById('renameActivePlayBtn')?.addEventListener('click', () => openRenamePlayModal(currentPlayId));
+      document.getElementById('activePlayNameHeader')?.addEventListener('click', () => {
+        if (isCoachUnlocked) openRenamePlayModal(currentPlayId);
+      });
+
+      // Rename Play Modal events
+      const renameModal = document.getElementById('renamePlayModal');
+      const closeRenameModal = () => {
+        renameModal?.classList.add('hidden');
+        pendingRenamePlayId = null;
+      };
+      document.getElementById('cancelRenamePlayBtn')?.addEventListener('click', closeRenameModal);
+      document.getElementById('cancelRenamePlayBtn2')?.addEventListener('click', closeRenameModal);
+      document.getElementById('confirmRenamePlayBtn')?.addEventListener('click', () => {
+        const val = document.getElementById('renamePlayInput')?.value;
+        if (pendingRenamePlayId && val && val.trim()) {
+          renamePlayById(pendingRenamePlayId, val);
+          closeRenameModal();
+        } else {
+          showToast('Enter a valid play name');
+        }
+      });
+      document.getElementById('renamePlayInput')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          document.getElementById('confirmRenamePlayBtn')?.click();
+        } else if (e.key === 'Escape') {
+          closeRenameModal();
+        }
+      });
+
+      // Coach Auth Modal events
+      const coachAuthModal = document.getElementById('coachAuthModal');
+      document.getElementById('coachAuthBtn')?.addEventListener('click', openCoachAuthModal);
+      document.getElementById('mobileCoachAuthBtn')?.addEventListener('click', openCoachAuthModal);
+      document.getElementById('closeCoachAuthBtn')?.addEventListener('click', () => coachAuthModal?.classList.add('hidden'));
+      document.getElementById('cancelCoachAuthBtn')?.addEventListener('click', () => coachAuthModal?.classList.add('hidden'));
+
+      document.getElementById('enableLocalPreviewBtn')?.addEventListener('click', () => {
+        isLocalPreviewMode = true;
+        isCoachUnlocked = true;
+        coachAuthModal?.classList.add('hidden');
+        updateAuthUI();
+        setCloudSyncStatus('local', 'Local Auto-Save');
+        showToast('Local editing unlocked (paste FIREBASE_CONFIG for cloud sync)');
+      });
+
+      document.getElementById('coachLoginForm')?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!fbAuth) return;
+        const email = document.getElementById('coachEmailInput')?.value.trim();
+        const password = document.getElementById('coachPasswordInput')?.value || '';
+        const errBox = document.getElementById('coachAuthError');
+        const submitBtn = document.getElementById('confirmCoachLoginBtn');
+
+        if (!email || !password) {
+          if (errBox) { errBox.textContent = 'Enter both email and password.'; errBox.classList.remove('hidden'); }
+          return;
+        }
+
+        if (submitBtn) submitBtn.disabled = true;
+        if (errBox) errBox.classList.add('hidden');
+
+        try {
+          await fbAuth.signInWithEmailAndPassword(email, password);
+          document.getElementById('coachPasswordInput').value = '';
+          coachAuthModal?.classList.add('hidden');
+        } catch (err) {
+          if (errBox) {
+            errBox.textContent = err.message || 'Invalid coach credentials.';
+            errBox.classList.remove('hidden');
+          }
+        } finally {
+          if (submitBtn) submitBtn.disabled = false;
+        }
+      });
+
+      document.getElementById('forcePushCloudBtn')?.addEventListener('click', () => {
+        pushPlaybookToCloud(true);
+        coachAuthModal?.classList.add('hidden');
+        showToast('Pushing playbook to Firebase Cloud...');
+      });
+
+      document.getElementById('signOutCoachBtn')?.addEventListener('click', async () => {
+        if (fbAuth && !isLocalPreviewMode) {
+          try { await fbAuth.signOut(); } catch (e) { console.error(e); }
+        }
+        isLocalPreviewMode = false;
+        isCoachUnlocked = false;
+        currentCoachEmail = null;
+        if (isDrawing) finishDrawingRoute();
+        activeTool = 'select';
+        selectedPlayer = null;
+        updateInspector();
+        coachAuthModal?.classList.add('hidden');
+        updateAuthUI();
+        render();
+        showToast('Playbook locked (View-Only Mode)');
+      });
 
       document.getElementById('themeTurfBtn')?.addEventListener('click', () => {
         fieldTheme = 'turf';
@@ -3732,16 +4455,23 @@
         render();
       });
 
-      document.getElementById('def43Btn')?.addEventListener('click', () => loadDefense('4-3'));
-      document.getElementById('def34Btn')?.addEventListener('click', () => loadDefense('3-4'));
-      document.getElementById('def53Btn')?.addEventListener('click', () => loadDefense('5-3'));
-      document.getElementById('def62Btn')?.addEventListener('click', () => loadDefense('6-2'));
-      document.getElementById('defNickelBtn')?.addEventListener('click', () => loadDefense('nickel'));
-      document.getElementById('defGoalLineBtn')?.addEventListener('click', () => loadDefense('goalline'));
+      const loadDefGuarded = (defKey) => {
+        if (!requireCoachAuth('change defensive fronts')) return;
+        loadDefense(defKey);
+        scheduleAutoSave(false);
+      };
+      document.getElementById('def43Btn')?.addEventListener('click', () => loadDefGuarded('4-3'));
+      document.getElementById('def34Btn')?.addEventListener('click', () => loadDefGuarded('3-4'));
+      document.getElementById('def53Btn')?.addEventListener('click', () => loadDefGuarded('5-3'));
+      document.getElementById('def62Btn')?.addEventListener('click', () => loadDefGuarded('6-2'));
+      document.getElementById('defNickelBtn')?.addEventListener('click', () => loadDefGuarded('nickel'));
+      document.getElementById('defGoalLineBtn')?.addEventListener('click', () => loadDefGuarded('goalline'));
 
       document.querySelectorAll('.formation-btn').forEach(btn => {
         btn.addEventListener('click', () => {
+          if (!requireCoachAuth('switch offensive formations')) return;
           loadFormation(btn.dataset.formation, false);
+          scheduleAutoSave(false);
           if (window.innerWidth < 1024) {
             document.getElementById('sidebarDrawer')?.classList.add('-translate-x-full');
             document.getElementById('sidebarBackdrop')?.classList.add('hidden');
@@ -3774,6 +4504,7 @@
 
       const newPlayModal = document.getElementById('newPlayModal');
       const openNewPlay = () => {
+        if (!requireCoachAuth('create new plays')) return;
         document.getElementById('newPlayNameInput').value = `${currentFormationName} - Run`;
         document.getElementById('newPlayNotesInput').value = '';
         newPlayModal?.classList.remove('hidden');
@@ -3784,13 +4515,15 @@
       document.getElementById('cancelNewPlayBtn2')?.addEventListener('click', () => newPlayModal?.classList.add('hidden'));
 
       document.getElementById('confirmNewPlayBtn')?.addEventListener('click', () => {
-        const name = document.getElementById('newPlayNameInput').value || 'New Play';
+        if (!requireCoachAuth('create new plays')) return;
+        const name = document.getElementById('newPlayNameInput').value.trim() || 'New Play';
         const formKey = document.getElementById('newPlayFormationSelect').value;
         const defKey = document.getElementById('newPlayDefenseSelect').value;
         const playType = document.getElementById('newPlayTypeSelect')?.value || 'run';
         const notes = document.getElementById('newPlayNotesInput')?.value || '';
 
         newPlayModal?.classList.add('hidden');
+        currentPlayId = 'play_' + Date.now();
         currentPlayType = playType;
         setPlayNotes(notes);
         updatePlayTypeUI();
@@ -3798,11 +4531,14 @@
         loadDefense(defKey);
 
         document.getElementById('activePlayNameHeader').textContent = name;
+        saveCurrentPlay(true);
+        pushPlaybookToCloud(true);
         showToast(`Created ${playType.toUpperCase()} play: ${name}`);
       });
 
       const saveAsModal = document.getElementById('saveAsModal');
       document.getElementById('saveAsBtn')?.addEventListener('click', () => {
+        if (!requireCoachAuth('duplicate plays')) return;
         const curName = document.getElementById('activePlayNameHeader').textContent;
         document.getElementById('saveAsNameInput').value = curName + ' (Copy)';
         const typeSelect = document.getElementById('saveAsTypeSelect');
@@ -3815,45 +4551,57 @@
       document.getElementById('cancelSaveAsBtn2')?.addEventListener('click', () => saveAsModal?.classList.add('hidden'));
 
       document.getElementById('confirmSaveAsBtn')?.addEventListener('click', () => {
-        const newName = document.getElementById('saveAsNameInput').value || 'Copy Play';
+        if (!requireCoachAuth('save a copy')) return;
+        const newName = document.getElementById('saveAsNameInput').value.trim() || 'Copy Play';
         const formKey = document.getElementById('saveAsFormationSelect').value;
         const targetType = document.getElementById('saveAsTypeSelect')?.value || currentPlayType;
         const targetNotes = document.getElementById('saveAsNotesInput')?.value || currentPlayNotes;
         const shouldFlip = document.getElementById('saveAsFlipCheckbox').checked;
 
         if (shouldFlip) {
-          flipFieldHorizontally();
+          flipFieldHorizontally(true);
         }
 
         currentPlayType = targetType;
         setPlayNotes(targetNotes);
         updatePlayTypeUI();
 
-        const playData = getRelativePlayData(newName, formKey);
+        const newId = 'play_' + Date.now();
+        currentPlayId = newId;
+        const playData = getRelativePlayData(newName, formKey, newId);
         const plays = loadSavedPlays();
         plays.unshift(playData);
         savePlaysToStorage(plays);
 
         saveAsModal?.classList.add('hidden');
         document.getElementById('activePlayNameHeader').textContent = newName;
+        populateFormationDropdowns();
         setFormationFilter(formKey);
+        pushPlaybookToCloud(true);
         showToast(`Saved copy: "${newName}"`);
       });
 
       document.getElementById('activePlayTypeSelect')?.addEventListener('change', (e) => {
+        if (!requireCoachAuth('change play scheme')) {
+          e.target.value = currentPlayType;
+          return;
+        }
         currentPlayType = e.target.value;
         updatePlayTypeUI();
+        scheduleAutoSave(false);
         showToast(`Play type: ${currentPlayType.toUpperCase()}`);
       });
 
       const saveFormModal = document.getElementById('saveFormationModal');
       document.getElementById('saveAsFormationBtn')?.addEventListener('click', () => {
+        if (!requireCoachAuth('save custom formations')) return;
         saveFormModal?.classList.remove('hidden');
       });
       document.getElementById('cancelSaveFormationBtn')?.addEventListener('click', () => saveFormModal?.classList.add('hidden'));
       document.getElementById('cancelSaveFormationBtn2')?.addEventListener('click', () => saveFormModal?.classList.add('hidden'));
 
       document.getElementById('confirmSaveFormationBtn')?.addEventListener('click', () => {
+        if (!requireCoachAuth('save custom formations')) return;
         const name = document.getElementById('newFormationNameInput').value.trim();
         if (!name) return;
         const center = getFieldCenter();
@@ -3879,6 +4627,7 @@
         populateFormationDropdowns();
         setFormationFilter(key);
         updateHeaderPlayTitle();
+        pushPlaybookToCloud(true);
         showToast(`Saved set: ${name}`);
       });
 
@@ -3901,7 +4650,10 @@
       });
 
       const fileInput = document.getElementById('jsonFileInput');
-      document.getElementById('openJsonBtn')?.addEventListener('click', () => fileInput?.click());
+      document.getElementById('openJsonBtn')?.addEventListener('click', () => {
+        if (!requireCoachAuth('import playbook JSON files')) return;
+        fileInput?.click();
+      });
 
       let pendingJsonData = null;
       fileInput?.addEventListener('change', (e) => {
@@ -3951,6 +4703,7 @@
         document.getElementById('jsonImportModal')?.classList.add('hidden');
         populateFormationDropdowns();
         refreshSavedPlaysList();
+        pushPlaybookToCloud(true);
         showToast(`Merged ${incomingPlays.length} plays`);
       });
 
@@ -3970,6 +4723,7 @@
         populateFormationDropdowns();
         refreshSavedPlaysList();
         if (incomingPlays.length > 0) loadPlayIntoEditor(incomingPlays[0]);
+        pushPlaybookToCloud(true);
         showToast(`Replaced playbook with ${incomingPlays.length} plays`);
       });
 
@@ -4009,6 +4763,7 @@
 
       document.getElementById('qbCardSelector')?.addEventListener('change', setupArmBandEditor);
       document.getElementById('clearArmBandBtn')?.addEventListener('click', () => {
+        if (!requireCoachAuth('clear wristband cards')) return;
         const selector = document.getElementById('qbCardSelector');
         const cardIdx = parseInt(selector.value, 10) || 0;
         const isSetB = (cardIdx === 2 || cardIdx === 3 || cardIdx === 6 || cardIdx === 7);
@@ -4019,10 +4774,12 @@
         syncArmBandCards(armData);
         saveArmBandSlots(armData);
         setupArmBandEditor();
+        pushPlaybookToCloud(true);
         showToast(`Cleared ${isSetB ? 'Card Set B' : 'Card Set A'}`);
       });
 
       document.getElementById('autoFillArmBandBtn')?.addEventListener('click', () => {
+        if (!requireCoachAuth('edit wristband cards')) return;
         const selector = document.getElementById('qbCardSelector');
         const cardIdx = parseInt(selector.value, 10) || 0;
         const isSetB = (cardIdx === 2 || cardIdx === 3 || cardIdx === 6 || cardIdx === 7);
@@ -4038,10 +4795,12 @@
         syncArmBandCards(armData);
         saveArmBandSlots(armData);
         setupArmBandEditor();
+        pushPlaybookToCloud(true);
         showToast(`Filled ${isSetB ? 'Set B' : 'Set A'} from active formation`);
       });
 
       document.getElementById('distributeArmBandBtn')?.addEventListener('click', () => {
+        if (!requireCoachAuth('distribute wristband cards')) return;
         const plays = loadSavedPlays();
         const armData = Array(8).fill(null).map(() => Array(12).fill(null));
 
@@ -4058,6 +4817,7 @@
         syncArmBandCards(armData);
         saveArmBandSlots(armData);
         setupArmBandEditor();
+        pushPlaybookToCloud(true);
         showToast("Distributed Plays 1–24 across wristband cards");
       });
     }
@@ -4078,8 +4838,9 @@
 
       setupArmBandEditor();
       updateZoomBadge();
-      updateHUDStatus();
       updatePlayTypeUI();
+      initFirebase();
+      updateAuthUI();
     });
   </script>
 </body>
