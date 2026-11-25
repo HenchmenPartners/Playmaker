@@ -285,8 +285,8 @@
         <i class="fa-solid fa-clipboard-list text-xs"></i>
         <span id="mobileNotesIndicatorDot" class="w-1.5 h-1.5 rounded-full bg-amber-400 absolute top-1 right-1 hidden"></span>
       </button>
-      <button id="mobileSaveBtn" class="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center active:scale-95" title="Sync Now">
-        <i class="fa-solid fa-cloud-arrow-up text-xs"></i>
+      <button id="mobileSaveBtn" class="px-2 h-8 rounded-lg bg-emerald-600 text-white flex items-center space-x-1 active:scale-95" title="Sync Now">
+        <i id="mobileSyncIcon" class="fa-solid fa-cloud-arrow-up text-xs"></i>
       </button>
       <button id="mobileMenuBtn" class="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 text-slate-200 flex items-center justify-center active:scale-95">
         <i class="fa-solid fa-ellipsis-vertical text-sm"></i>
@@ -1064,7 +1064,14 @@
             <div id="signedInCoachEmailText" class="text-[11px] text-slate-300 truncate">coach@example.com</div>
           </div>
         </div>
-        <p class="text-xs text-slate-400">All player moves, routes, renames, notes, and wristband edits save automatically.</p>
+        <div id="cloudDiagnosticBox" class="p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-[11px] text-slate-300 space-y-1">
+          <div class="flex items-center justify-between">
+            <span class="text-slate-400 font-semibold">Cloud Status:</span>
+            <span id="modalCloudStatusText" class="font-bold text-emerald-400">Checking...</span>
+          </div>
+          <div id="modalCloudErrorText" class="hidden text-red-400 text-[10px] break-words"></div>
+        </div>
+        <p class="text-xs text-slate-400">All player moves, routes, renames, notes, and wristband edits save automatically across devices.</p>
         <div class="flex flex-col space-y-2 pt-1">
           <button id="forcePushCloudBtn" type="button" class="w-full py-2 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 text-xs font-bold flex items-center justify-center space-x-1.5 transition">
             <i class="fa-solid fa-cloud-arrow-up"></i>
@@ -1628,7 +1635,12 @@
     let currentCoachEmail = null;
     let cloudSaveTimer = null;
     let localAutoSaveTimer = null;
+    let hasPendingCloudPush = false;
     let lastLocalCloudPushAt = 0;
+    let lastAppliedCloudTimestamp = 0;
+    let lastCloudErrorMsg = '';
+    let lastCloudStatusLabel = 'Local';
+    const clientSessionId = 'sess_' + Math.random().toString(36).slice(2) + '_' + Date.now();
     let hasReceivedInitialCloudSnapshot = false;
     let cloudDocExists = false;
     let firestoreUnsubscribe = null;
@@ -1636,28 +1648,105 @@
     const canvas = document.getElementById('fieldCanvas');
     const ctx = canvas.getContext('2d');
 
-    function setCloudSyncStatus(state, detail = '') {
+    function packArmBandForFirestore(armBandData) {
+      const normalized = Array.isArray(armBandData) && armBandData.length === 8
+        ? armBandData
+        : Array(8).fill(null).map(() => Array(12).fill(null));
+      return normalized.map(card => ({
+        slots: Array.isArray(card)
+          ? card.slice(0, 12).map(slot => slot ? {
+              playId: slot.playId || '',
+              name: slot.name || '',
+              formation: slot.formation || '',
+              type: slot.type || 'run'
+            } : null)
+          : Array(12).fill(null)
+      }));
+    }
+
+    function unpackArmBandFromFirestore(data) {
+      if (data && Array.isArray(data.armbandCards) && data.armbandCards.length === 8) {
+        return data.armbandCards.map(c => {
+          const slots = (c && Array.isArray(c.slots)) ? c.slots : [];
+          const out = Array(12).fill(null);
+          for (let i = 0; i < Math.min(12, slots.length); i++) {
+            out[i] = slots[i] || null;
+          }
+          return out;
+        });
+      }
+      if (data && Array.isArray(data.armband) && data.armband.length === 8) {
+        return data.armband;
+      }
+      return null;
+    }
+
+    function sanitizeForFirestore(obj) {
+      // Removes undefined values and guarantees plain JSON-compatible objects
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    function setCloudSyncStatus(state, detail = '', errDetail = '') {
       const badge = document.getElementById('cloudSyncBadge');
       const icon = document.getElementById('cloudSyncIcon');
       const text = document.getElementById('cloudSyncText');
-      if (!badge || !icon || !text) return;
+      const mobIcon = document.getElementById('mobileSyncIcon');
+      const mobBtn = document.getElementById('mobileSaveBtn');
+      const modalStatus = document.getElementById('modalCloudStatusText');
+      const modalErr = document.getElementById('modalCloudErrorText');
 
-      if (state === 'saving') {
-        badge.className = 'px-2 py-1 rounded-lg bg-sky-950/80 border border-sky-700/60 text-[10px] font-bold text-sky-300 flex items-center space-x-1.5';
-        icon.className = 'fa-solid fa-spinner fa-spin text-sky-400';
-        text.textContent = 'Saving...';
+      lastCloudStatusLabel = detail || state;
+      if (state === 'error' && errDetail) {
+        lastCloudErrorMsg = errDetail;
       } else if (state === 'synced') {
-        badge.className = 'px-2 py-1 rounded-lg bg-emerald-950/70 border border-emerald-700/50 text-[10px] font-bold text-emerald-300 flex items-center space-x-1.5';
-        icon.className = 'fa-solid fa-circle-check text-emerald-400';
-        text.textContent = detail || 'Synced';
-      } else if (state === 'error') {
-        badge.className = 'px-2 py-1 rounded-lg bg-red-950/80 border border-red-700/60 text-[10px] font-bold text-red-300 flex items-center space-x-1.5';
-        icon.className = 'fa-solid fa-triangle-exclamation text-red-400';
-        text.textContent = detail || 'Sync Error';
-      } else {
-        badge.className = 'px-2 py-1 rounded-lg bg-slate-950 border border-slate-800 text-[10px] font-bold text-slate-400 flex items-center space-x-1.5';
-        icon.className = 'fa-solid fa-hard-drive text-slate-500';
-        text.textContent = detail || 'Local';
+        lastCloudErrorMsg = '';
+      }
+
+      if (badge && icon && text) {
+        if (state === 'saving') {
+          badge.className = 'px-2 py-1 rounded-lg bg-sky-950/80 border border-sky-700/60 text-[10px] font-bold text-sky-300 flex items-center space-x-1.5';
+          icon.className = 'fa-solid fa-spinner fa-spin text-sky-400';
+          text.textContent = detail || 'Saving...';
+        } else if (state === 'synced') {
+          badge.className = 'px-2 py-1 rounded-lg bg-emerald-950/70 border border-emerald-700/50 text-[10px] font-bold text-emerald-300 flex items-center space-x-1.5';
+          icon.className = 'fa-solid fa-circle-check text-emerald-400';
+          text.textContent = detail || 'Synced';
+        } else if (state === 'error') {
+          badge.className = 'px-2 py-1 rounded-lg bg-red-950/80 border border-red-700/60 text-[10px] font-bold text-red-300 flex items-center space-x-1.5';
+          icon.className = 'fa-solid fa-triangle-exclamation text-red-400';
+          text.textContent = detail || 'Sync Error';
+        } else {
+          badge.className = 'px-2 py-1 rounded-lg bg-slate-950 border border-slate-800 text-[10px] font-bold text-slate-400 flex items-center space-x-1.5';
+          icon.className = 'fa-solid fa-hard-drive text-slate-500';
+          text.textContent = detail || 'Local';
+        }
+      }
+
+      if (mobIcon && mobBtn) {
+        if (state === 'saving') {
+          mobBtn.className = 'px-2 h-8 rounded-lg bg-sky-600 text-white flex items-center space-x-1 active:scale-95';
+          mobIcon.className = 'fa-solid fa-spinner fa-spin text-xs';
+        } else if (state === 'error') {
+          mobBtn.className = 'px-2 h-8 rounded-lg bg-red-600 text-white flex items-center space-x-1 active:scale-95';
+          mobIcon.className = 'fa-solid fa-triangle-exclamation text-xs';
+        } else {
+          mobBtn.className = 'px-2 h-8 rounded-lg bg-emerald-600 text-white flex items-center space-x-1 active:scale-95';
+          mobIcon.className = state === 'synced' ? 'fa-solid fa-circle-check text-xs' : 'fa-solid fa-cloud-arrow-up text-xs';
+        }
+      }
+
+      if (modalStatus) {
+        modalStatus.textContent = lastCloudStatusLabel;
+        modalStatus.className = state === 'error' ? 'font-bold text-red-400' : (state === 'saving' ? 'font-bold text-sky-400' : 'font-bold text-emerald-400');
+      }
+      if (modalErr) {
+        if (lastCloudErrorMsg) {
+          modalErr.textContent = lastCloudErrorMsg;
+          modalErr.classList.remove('hidden');
+        } else {
+          modalErr.textContent = '';
+          modalErr.classList.add('hidden');
+        }
       }
     }
 
@@ -1728,6 +1817,17 @@
           emailDisplay.textContent = isLocalPreviewMode ? 'Local Preview Mode (Browser Only)' : (currentCoachEmail || 'Signed in Coach');
         }
         if (forcePushBtn) forcePushBtn.classList.toggle('hidden', !isFirebaseConfigured);
+        const modalStatus = document.getElementById('modalCloudStatusText');
+        const modalErr = document.getElementById('modalCloudErrorText');
+        if (modalStatus) modalStatus.textContent = lastCloudStatusLabel || 'Connected';
+        if (modalErr) {
+          if (lastCloudErrorMsg) {
+            modalErr.textContent = lastCloudErrorMsg;
+            modalErr.classList.remove('hidden');
+          } else {
+            modalErr.classList.add('hidden');
+          }
+        }
       } else {
         signedInView?.classList.add('hidden');
         signedOutView?.classList.remove('hidden');
@@ -1789,6 +1889,10 @@
           if (docSnap.metadata && docSnap.metadata.hasPendingWrites) return;
 
           if (!docSnap.exists) {
+            if (docSnap.metadata && docSnap.metadata.fromCache) {
+              setCloudSyncStatus('saving', 'Connecting...');
+              return;
+            }
             cloudDocExists = false;
             hasReceivedInitialCloudSnapshot = true;
             setCloudSyncStatus('synced', 'Cloud Ready');
@@ -1803,9 +1907,18 @@
           const data = docSnap.data();
           if (!data) return;
 
-          // Avoid overwriting canvas mid-drag or immediately after our own save
-          if ((Date.now() - lastLocalCloudPushAt < 1800) && (isDragging || isDrawing)) {
-            setCloudSyncStatus('synced', 'Synced');
+          const incomingTs = Number(data.updatedAt) || 0;
+          const isOwnEcho = (data.sessionId && data.sessionId === clientSessionId && hasReceivedInitialCloudSnapshot);
+
+          if (isOwnEcho) {
+            lastAppliedCloudTimestamp = Math.max(lastAppliedCloudTimestamp, incomingTs);
+            setCloudSyncStatus('synced', 'Cloud Synced');
+            return;
+          }
+
+          // Avoid interrupting active drag/draw on this device
+          if (isDragging || isDrawing) {
+            setCloudSyncStatus('synced', 'Cloud Synced');
             return;
           }
 
@@ -1815,32 +1928,35 @@
           if (data.customFormations && typeof data.customFormations === 'object') {
             saveCustomFormations(data.customFormations);
           }
-          if (Array.isArray(data.armband) && data.armband.length === 8) {
-            saveArmBandSlots(data.armband);
+          const unpackedArmband = unpackArmBandFromFirestore(data);
+          if (unpackedArmband) {
+            saveArmBandSlots(unpackedArmband);
           }
 
           populateFormationDropdowns();
           refreshSavedPlaysList();
           setupArmBandEditor();
 
-          // Load or refresh active play if not actively drawing/dragging
-          if (!isDragging && !isDrawing && Array.isArray(data.plays) && data.plays.length > 0) {
+          // Load or refresh active play from cloud
+          if (Array.isArray(data.plays) && data.plays.length > 0) {
             const match = data.plays.find(p => p.id === currentPlayId) || data.plays[0];
-            if (match && (!hasReceivedInitialCloudSnapshot || (Date.now() - lastLocalCloudPushAt > 2500))) {
+            if (match && (!hasReceivedInitialCloudSnapshot || incomingTs > lastAppliedCloudTimestamp)) {
               loadPlayIntoEditor(match, true);
             }
           }
 
+          lastAppliedCloudTimestamp = Math.max(lastAppliedCloudTimestamp, incomingTs);
           hasReceivedInitialCloudSnapshot = true;
           setCloudSyncStatus('synced', 'Cloud Synced');
         }, (err) => {
           console.error('Firestore listener error:', err);
-          setCloudSyncStatus('error', 'Offline');
+          const errMsg = (err && (err.code || err.message)) ? `${err.code || ''}: ${err.message || ''}` : 'Cannot reach Firestore';
+          setCloudSyncStatus('error', err && err.code === 'permission-denied' ? 'Rules Blocked' : 'Offline', errMsg);
         });
       } catch (e) {
         console.error('Firebase init failed:', e);
         isFirebaseConfigured = false;
-        setCloudSyncStatus('error', 'Config Err');
+        setCloudSyncStatus('error', 'Config Err', e.message || String(e));
         updateAuthUI();
       }
     }
@@ -1853,42 +1969,78 @@
       }
 
       const executePush = () => {
-        setCloudSyncStatus('saving');
-        lastLocalCloudPushAt = Date.now();
-        const payload = {
-          version: '8.0',
-          updatedAt: Date.now(),
-          updatedBy: currentCoachEmail || 'coach',
-          plays: loadSavedPlays(),
-          customFormations: loadCustomFormations(),
-          armband: loadArmBandSlots()
-        };
+        hasPendingCloudPush = false;
+        setCloudSyncStatus('saving', 'Saving...');
+        const nowTs = Date.now();
+        lastLocalCloudPushAt = nowTs;
 
-        fbDb.doc(FIREBASE_PLAYBOOK_DOC).set(payload)
-          .then(() => {
-            cloudDocExists = true;
-            setCloudSyncStatus('synced', 'Auto-saved');
-          })
-          .catch((err) => {
-            console.error('Cloud save failed:', err);
-            setCloudSyncStatus('error', 'Save Failed');
-            showToast('Cloud save failed — check Firestore rules');
-          });
+        try {
+          const rawPayload = {
+            version: '9.0',
+            updatedAt: nowTs,
+            updatedBy: currentCoachEmail || 'coach',
+            sessionId: clientSessionId,
+            plays: loadSavedPlays(),
+            customFormations: loadCustomFormations(),
+            armbandCards: packArmBandForFirestore(loadArmBandSlots())
+          };
+
+          const cleanPayload = sanitizeForFirestore(rawPayload);
+
+          fbDb.doc(FIREBASE_PLAYBOOK_DOC).set(cleanPayload)
+            .then(() => {
+              cloudDocExists = true;
+              lastAppliedCloudTimestamp = Math.max(lastAppliedCloudTimestamp, nowTs);
+              setCloudSyncStatus('synced', 'Cloud Synced');
+            })
+            .catch((err) => {
+              console.error('Cloud save failed:', err);
+              const code = err && err.code ? err.code : 'error';
+              const msg = err && err.message ? err.message : String(err);
+              setCloudSyncStatus('error', code === 'permission-denied' ? 'Rules Blocked' : 'Save Failed', `${code}: ${msg}`);
+              showToast(code === 'permission-denied'
+                ? 'Save blocked — publish Firestore rules in Firebase Console'
+                : `Cloud save failed (${code})`);
+            });
+        } catch (syncErr) {
+          console.error('Cloud payload error:', syncErr);
+          setCloudSyncStatus('error', 'Save Failed', syncErr.message || String(syncErr));
+          showToast(`Cloud save error: ${syncErr.message || 'Invalid data'}`);
+        }
       };
 
       clearTimeout(cloudSaveTimer);
       if (immediate) {
         executePush();
       } else {
-        setCloudSyncStatus('saving');
-        cloudSaveTimer = setTimeout(executePush, 750);
+        hasPendingCloudPush = true;
+        setCloudSyncStatus('saving', 'Saving...');
+        cloudSaveTimer = setTimeout(executePush, 450);
       }
     }
+
+    function flushPendingSaves() {
+      if (!isCoachUnlocked) return;
+      if (localAutoSaveTimer) {
+        clearTimeout(localAutoSaveTimer);
+        localAutoSaveTimer = null;
+        saveCurrentPlay(true);
+        pushPlaybookToCloud(true);
+      } else if (hasPendingCloudPush) {
+        pushPlaybookToCloud(true);
+      }
+    }
+
+    window.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') flushPendingSaves();
+    });
+    window.addEventListener('pagehide', flushPendingSaves);
 
     function scheduleAutoSave(immediate = false) {
       if (!isCoachUnlocked) return;
 
       const runSave = () => {
+        localAutoSaveTimer = null;
         saveCurrentPlay(true);
         pushPlaybookToCloud(immediate);
       };
@@ -1897,7 +2049,9 @@
       if (immediate) {
         runSave();
       } else {
-        localAutoSaveTimer = setTimeout(runSave, 250);
+        hasPendingCloudPush = true;
+        setCloudSyncStatus('saving', 'Saving...');
+        localAutoSaveTimer = setTimeout(runSave, 150);
       }
     }
 
@@ -4515,6 +4669,7 @@
       });
 
       document.getElementById('forcePushCloudBtn')?.addEventListener('click', () => {
+        saveCurrentPlay(true);
         pushPlaybookToCloud(true);
         coachAuthModal?.classList.add('hidden');
         showToast('Pushing playbook to Firebase Cloud...');
