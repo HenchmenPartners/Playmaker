@@ -717,6 +717,21 @@
               <button id="distributeArmBandBtn" class="text-sky-400 hover:text-sky-300 font-semibold px-2 py-0.5 rounded transition">Auto-Distribute 1–24</button>
             </div>
           </div>
+          <!-- Formation Filter for Arm Band Play Selection -->
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3 p-2 rounded-xl bg-slate-950/70 border border-slate-800">
+            <div class="flex items-center space-x-2 flex-1 min-w-[200px]">
+              <label for="armBandFormationFilterSelect" class="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center space-x-1 shrink-0">
+                <i class="fa-solid fa-filter text-amber-400"></i>
+                <span>Formation:</span>
+              </label>
+              <select id="armBandFormationFilterSelect" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white font-semibold focus:outline-none focus:border-amber-500">
+                <option value="ALL">All Formations</option>
+              </select>
+            </div>
+            <span id="armBandFilteredCountBadge" class="text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-full shrink-0">
+              0 plays
+            </span>
+          </div>
           <div id="qbBandSlotsContainer" class="space-y-1.5 max-h-[500px] overflow-y-auto scrollbar-thin pr-1">
           </div>
         </div>
@@ -1615,6 +1630,7 @@
     let currentFormationKey = 'single_wing_beast';
     let currentFormationName = 'Single Wing / Beast';
     let activeFormationFilter = 'ALL';
+    let activeArmBandFormationFilter = 'ALL';
     let draggedPlayId = null;
 
     let isSimulating = false;
@@ -3932,11 +3948,46 @@
       const currentCard = armBandData[sourceCardIdx] || Array(12).fill(null);
       const allPlays = loadSavedPlays();
 
+      const filteredPlays = (activeArmBandFormationFilter === 'ALL')
+        ? allPlays
+        : allPlays.filter(p => p.formationKey === activeArmBandFormationFilter);
+
+      const armFilterSelect = document.getElementById('armBandFormationFilterSelect');
+      if (armFilterSelect && armFilterSelect.value !== activeArmBandFormationFilter) {
+        armFilterSelect.value = activeArmBandFormationFilter;
+      }
+      const countBadge = document.getElementById('armBandFilteredCountBadge');
+      if (countBadge) {
+        countBadge.textContent = `${filteredPlays.length} play${filteredPlays.length === 1 ? '' : 's'}`;
+      }
+
       container.innerHTML = '';
 
       for (let i = 0; i < 12; i++) {
         const slotNum = startNum + i;
         const assigned = currentCard[i];
+
+        const assignedPlayObj = assigned ? allPlays.find(p => p.id === assigned.playId) : null;
+        const assignedNotInFilter = !!(assigned && !filteredPlays.some(p => p.id === assigned.playId));
+
+        let optionsHtml = `<option value="">-- Empty Slot --</option>`;
+
+        if (assignedNotInFilter) {
+          const fallbackName = assignedPlayObj ? assignedPlayObj.name : assigned.name;
+          const fallbackForm = assignedPlayObj ? resolvePlayFormationName(assignedPlayObj) : (assigned.formation || 'Other');
+          optionsHtml += `<option value="${assigned.playId}" selected>[Current] ${fallbackName} (${fallbackForm})</option>`;
+        }
+
+        if (filteredPlays.length === 0) {
+          optionsHtml += `<option value="" disabled>No plays in this formation</option>`;
+        } else {
+          optionsHtml += filteredPlays.map((p, pIdx) => {
+            const label = activeArmBandFormationFilter === 'ALL'
+              ? `#${pIdx + 1} - ${p.name} (${resolvePlayFormationName(p)})`
+              : `#${pIdx + 1} - ${p.name}`;
+            return `<option value="${p.id}" ${assigned && assigned.playId === p.id ? 'selected' : ''}>${label}</option>`;
+          }).join('');
+        }
 
         const row = document.createElement('div');
         row.className = 'flex items-center space-x-2 bg-slate-950/70 p-1.5 rounded-lg border border-slate-800';
@@ -3946,8 +3997,7 @@
             ${slotNum}
           </div>
           <select class="armband-slot-select flex-1 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white focus:outline-none focus:border-amber-500 font-medium" data-slot="${i}">
-            <option value="">-- Empty Slot --</option>
-            ${allPlays.map((p, pIdx) => `<option value="${p.id}" ${assigned && assigned.playId === p.id ? 'selected' : ''}>#${pIdx + 1} - ${p.name} (${resolvePlayFormationName(p)})</option>`).join('')}
+            ${optionsHtml}
           </select>
         `;
 
@@ -3969,7 +4019,7 @@
           syncArmBandCards(armBandData);
           saveArmBandSlots(armBandData);
           pushPlaybookToCloud(true);
-          renderArmBandPreview();
+          setupArmBandEditor();
         });
 
         container.appendChild(row);
@@ -4096,6 +4146,19 @@
           filterSelect.innerHTML += `<option value="${key}">${getFormationName(key)} (${count})</option>`;
         });
         filterSelect.value = activeFormationFilter;
+      }
+
+      const armBandFilterSelect = document.getElementById('armBandFormationFilterSelect');
+      if (armBandFilterSelect) {
+        armBandFilterSelect.innerHTML = `<option value="ALL">All Formations (${plays.length})</option>`;
+        Object.keys(allFormations).forEach(key => {
+          const count = plays.filter(p => p.formationKey === key).length;
+          armBandFilterSelect.innerHTML += `<option value="${key}">${getFormationName(key)} (${count})</option>`;
+        });
+        if (activeArmBandFormationFilter !== 'ALL' && !allFormations[activeArmBandFormationFilter]) {
+          activeArmBandFormationFilter = 'ALL';
+        }
+        armBandFilterSelect.value = activeArmBandFormationFilter;
       }
 
       ['newPlayFormationSelect', 'saveAsFormationSelect', 'renamePlayFormationSelect'].forEach(id => {
@@ -4384,6 +4447,7 @@
         tabField.className = 'px-2.5 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-white transition flex items-center space-x-1.5';
         armView.classList.remove('hidden');
         fieldView.classList.add('hidden');
+        populateFormationDropdowns();
         setupArmBandEditor();
       });
 
@@ -5024,6 +5088,10 @@
       });
 
       document.getElementById('qbCardSelector')?.addEventListener('change', setupArmBandEditor);
+      document.getElementById('armBandFormationFilterSelect')?.addEventListener('change', (e) => {
+        activeArmBandFormationFilter = e.target.value;
+        setupArmBandEditor();
+      });
       document.getElementById('clearArmBandBtn')?.addEventListener('click', () => {
         if (!requireCoachAuth('clear wristband cards')) return;
         const selector = document.getElementById('qbCardSelector');
@@ -5048,22 +5116,40 @@
         const sourceIdx = isSetB ? 2 : 0;
 
         const armData = loadArmBandSlots();
-        const plays = loadSavedPlays().filter(p => p.formationKey === currentFormationKey);
+        const allPlays = loadSavedPlays();
+        const plays = (activeArmBandFormationFilter === 'ALL')
+          ? allPlays
+          : allPlays.filter(p => p.formationKey === activeArmBandFormationFilter);
+
+        if (plays.length === 0) {
+          showToast('No plays found in the selected formation');
+          return;
+        }
 
         for (let i = 0; i < 12; i++) {
-          const p = plays[i % plays.length];
+          const p = plays[i] || null;
           armData[sourceIdx][i] = p ? { playId: p.id, name: p.name, formation: resolvePlayFormationName(p), type: p.type } : null;
         }
         syncArmBandCards(armData);
         saveArmBandSlots(armData);
         setupArmBandEditor();
         pushPlaybookToCloud(true);
-        showToast(`Filled ${isSetB ? 'Set B' : 'Set A'} from active formation`);
+        const label = activeArmBandFormationFilter === 'ALL' ? 'all formations' : getFormationName(activeArmBandFormationFilter);
+        showToast(`Filled ${isSetB ? 'Set B' : 'Set A'} from ${label}`);
       });
 
       document.getElementById('distributeArmBandBtn')?.addEventListener('click', () => {
         if (!requireCoachAuth('distribute wristband cards')) return;
-        const plays = loadSavedPlays();
+        const allPlays = loadSavedPlays();
+        const plays = (activeArmBandFormationFilter === 'ALL')
+          ? allPlays
+          : allPlays.filter(p => p.formationKey === activeArmBandFormationFilter);
+
+        if (plays.length === 0) {
+          showToast('No plays found in the selected formation');
+          return;
+        }
+
         const armData = Array(8).fill(null).map(() => Array(12).fill(null));
 
         for (let i = 0; i < 12; i++) {
@@ -5080,7 +5166,8 @@
         saveArmBandSlots(armData);
         setupArmBandEditor();
         pushPlaybookToCloud(true);
-        showToast("Distributed Plays 1–24 across wristband cards");
+        const label = activeArmBandFormationFilter === 'ALL' ? 'all formations' : getFormationName(activeArmBandFormationFilter);
+        showToast(`Distributed plays from ${label} across cards`);
       });
     }
 
