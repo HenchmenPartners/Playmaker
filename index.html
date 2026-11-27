@@ -85,15 +85,23 @@
 
     @media print {
       html, body {
+        display: block !important;
+        width: auto !important;
         height: auto !important;
+        min-height: 0 !important;
         overflow: visible !important;
         background: white !important;
         color: black !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
       }
-      header, aside, #bottomToolBar, #floatingCanvasControls, #mobileInspectorSheet,
-      #mobileRouteSheet, #mobileMenuModal, #newPlayModal, #saveAsModal, #saveFormationModal,
-      #jsonImportModal, #coachAuthModal, #renamePlayModal, #toastMessage, #activeToolHUD, #subToolbar, .no-print,
-      #printModalControls, #fieldViewContainer, #armBandViewContainer, #coachingNotesDrawer {
+      header, aside, #mainAppWorkspace, #sidebarBackdrop, #bottomToolBar, #floatingCanvasControls,
+      #mobileInspectorSheet, #mobileRouteSheet, #mobileMenuModal, #newPlayModal, #saveAsModal,
+      #saveFormationModal, #jsonImportModal, #coachAuthModal, #renamePlayModal, #toastMessage,
+      #activeToolHUD, #subToolbar, .no-print, #printModalControls, #fieldViewContainer,
+      #armBandViewContainer, #coachingNotesDrawer {
         display: none !important;
       }
       #printModal {
@@ -103,6 +111,8 @@
         padding: 0 !important;
         margin: 0 !important;
         overflow: visible !important;
+        height: auto !important;
+        width: 100% !important;
         inset: auto !important;
       }
       #printModalContent {
@@ -117,19 +127,35 @@
       #printPreviewArea {
         display: block !important;
         padding: 0 !important;
+        margin: 0 !important;
         width: 100% !important;
       }
-      
+
+      .print-grid-1up {
+        display: block !important;
+        width: 100% !important;
+      }
       .print-grid-1up .print-play-card {
         page-break-after: always;
         break-after: page;
         box-shadow: none !important;
         border: 1px solid #cbd5e1 !important;
-        margin-bottom: 0 !important;
-        padding: 12px 16px !important;
+        margin: 0 !important;
+        padding: 10px 14px !important;
         width: 100% !important;
+        box-sizing: border-box !important;
         page-break-inside: avoid;
         break-inside: avoid;
+      }
+      .print-grid-1up .print-play-card:last-child {
+        page-break-after: auto !important;
+        break-after: auto !important;
+      }
+      .print-grid-1up .print-play-diagram {
+        width: 100% !important;
+        height: auto !important;
+        max-height: 6.1in !important;
+        object-fit: contain !important;
       }
 
       .print-grid-2up {
@@ -139,15 +165,27 @@
       .print-grid-2up .print-play-card {
         box-shadow: none !important;
         border: 1px solid #cbd5e1 !important;
-        margin-bottom: 0.2in !important;
+        margin: 0 0 0.16in 0 !important;
         padding: 8px 12px !important;
         width: 100% !important;
+        box-sizing: border-box !important;
         page-break-inside: avoid;
         break-inside: avoid;
       }
       .print-grid-2up .print-play-card:nth-child(2n) {
         page-break-after: always;
         break-after: page;
+        margin-bottom: 0 !important;
+      }
+      .print-grid-2up .print-play-card:last-child {
+        page-break-after: auto !important;
+        break-after: auto !important;
+      }
+      .print-grid-2up .print-play-diagram {
+        width: 100% !important;
+        height: auto !important;
+        max-height: 3.15in !important;
+        object-fit: contain !important;
       }
 
       .armband-print-sheet {
@@ -158,8 +196,8 @@
         justify-content: center !important;
         align-content: start !important;
         width: 100% !important;
-        page-break-after: always;
-        break-after: page;
+        page-break-after: auto;
+        break-after: auto;
       }
       .armband-card-print {
         border: 1px dashed #64748b !important;
@@ -294,7 +332,7 @@
     </div>
   </header>
 
-  <div class="flex-1 flex overflow-hidden relative">
+  <div id="mainAppWorkspace" class="flex-1 flex overflow-hidden relative">
 
     <!-- SIDEBAR: Formations & Plays -->
     <aside id="sidebarDrawer" class="w-72 sm:w-80 bg-slate-900 border-r border-slate-800 flex flex-col shrink-0 absolute lg:static top-0 bottom-0 left-0 z-40 transform -translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out shadow-2xl lg:shadow-none">
@@ -717,21 +755,6 @@
               <button id="distributeArmBandBtn" class="text-sky-400 hover:text-sky-300 font-semibold px-2 py-0.5 rounded transition">Auto-Distribute 1–24</button>
             </div>
           </div>
-          <!-- Formation Filter for Arm Band Play Selection -->
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-3 p-2 rounded-xl bg-slate-950/70 border border-slate-800">
-            <div class="flex items-center space-x-2 flex-1 min-w-[200px]">
-              <label for="armBandFormationFilterSelect" class="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center space-x-1 shrink-0">
-                <i class="fa-solid fa-filter text-amber-400"></i>
-                <span>Formation:</span>
-              </label>
-              <select id="armBandFormationFilterSelect" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white font-semibold focus:outline-none focus:border-amber-500">
-                <option value="ALL">All Formations</option>
-              </select>
-            </div>
-            <span id="armBandFilteredCountBadge" class="text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 px-2 py-0.5 rounded-full shrink-0">
-              0 plays
-            </span>
-          </div>
           <div id="qbBandSlotsContainer" class="space-y-1.5 max-h-[500px] overflow-y-auto scrollbar-thin pr-1">
           </div>
         </div>
@@ -900,11 +923,14 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <select id="printScopeSelect" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-semibold">
-            <option value="formation">Current Formation Plays Only</option>
-            <option value="all">Entire Playbook Binder</option>
+          <select id="printScopeSelect" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-semibold" title="Choose What to Print">
+            <option value="formation">Plays by Formation</option>
+            <option value="all">Entire Playbook (All Formations)</option>
             <option value="current">Current Single Play Card</option>
             <option value="armband">8-Card QB Arm Band Sheet (3"x5", 2-Column)</option>
+          </select>
+
+          <select id="printFormationSelect" class="bg-slate-950 border border-emerald-600/80 rounded-lg px-2.5 py-1.5 text-xs text-emerald-300 font-bold focus:outline-none focus:border-emerald-400" title="Select Formation to Print">
           </select>
 
           <select id="printOrientationSelect" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-semibold" title="Print Page Orientation">
@@ -912,20 +938,20 @@
             <option value="portrait">Portrait (8.5"×11")</option>
           </select>
 
-          <select id="printLayoutSelect" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-semibold">
+          <select id="printLayoutSelect" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-semibold" title="Plays Per Page">
             <option value="1up">1 Play Per Page (Binder Card)</option>
             <option value="2up">2 Plays Per Page (Compact)</option>
           </select>
 
-          <select id="printThemeSelect" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-semibold">
+          <select id="printThemeSelect" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-semibold" title="Print Field Theme">
             <option value="ink_saver">Ink Saver (Clean White / B&amp;W)</option>
             <option value="color_turf">Color Turf</option>
           </select>
 
-          <button id="confirmPrintBtn" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition active:scale-95 shadow">
+          <button id="confirmPrintBtn" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-bold transition active:scale-95 shadow">
             <i class="fa-solid fa-print mr-1"></i> Print / Save PDF
           </button>
-          <button id="closePrintModalBtn" class="p-1.5 text-slate-400 hover:text-white">
+          <button id="closePrintModalBtn" class="p-1.5 text-slate-400 hover:text-white" title="Close Print Preview">
             <i class="fa-solid fa-xmark text-base"></i>
           </button>
         </div>
@@ -1630,7 +1656,6 @@
     let currentFormationKey = 'single_wing_beast';
     let currentFormationName = 'Single Wing / Beast';
     let activeFormationFilter = 'ALL';
-    let activeArmBandFormationFilter = 'ALL';
     let draggedPlayId = null;
 
     let isSimulating = false;
@@ -2779,10 +2804,10 @@
       rCtx.restore();
     }
 
-    function drawPlayer(rCtx, player, overridePos = null) {
+    function drawPlayer(rCtx, player, overridePos = null, forPrint = false) {
       const px = overridePos ? overridePos.x : player.x;
       const py = overridePos ? overridePos.y : player.y;
-      const isSelected = (selectedPlayer && selectedPlayer.id === player.id);
+      const isSelected = !forPrint && (selectedPlayer && selectedPlayer.id === player.id);
       const isOffense = (player.type === 'offense');
 
       rCtx.save();
@@ -3948,46 +3973,11 @@
       const currentCard = armBandData[sourceCardIdx] || Array(12).fill(null);
       const allPlays = loadSavedPlays();
 
-      const filteredPlays = (activeArmBandFormationFilter === 'ALL')
-        ? allPlays
-        : allPlays.filter(p => p.formationKey === activeArmBandFormationFilter);
-
-      const armFilterSelect = document.getElementById('armBandFormationFilterSelect');
-      if (armFilterSelect && armFilterSelect.value !== activeArmBandFormationFilter) {
-        armFilterSelect.value = activeArmBandFormationFilter;
-      }
-      const countBadge = document.getElementById('armBandFilteredCountBadge');
-      if (countBadge) {
-        countBadge.textContent = `${filteredPlays.length} play${filteredPlays.length === 1 ? '' : 's'}`;
-      }
-
       container.innerHTML = '';
 
       for (let i = 0; i < 12; i++) {
         const slotNum = startNum + i;
         const assigned = currentCard[i];
-
-        const assignedPlayObj = assigned ? allPlays.find(p => p.id === assigned.playId) : null;
-        const assignedNotInFilter = !!(assigned && !filteredPlays.some(p => p.id === assigned.playId));
-
-        let optionsHtml = `<option value="">-- Empty Slot --</option>`;
-
-        if (assignedNotInFilter) {
-          const fallbackName = assignedPlayObj ? assignedPlayObj.name : assigned.name;
-          const fallbackForm = assignedPlayObj ? resolvePlayFormationName(assignedPlayObj) : (assigned.formation || 'Other');
-          optionsHtml += `<option value="${assigned.playId}" selected>[Current] ${fallbackName} (${fallbackForm})</option>`;
-        }
-
-        if (filteredPlays.length === 0) {
-          optionsHtml += `<option value="" disabled>No plays in this formation</option>`;
-        } else {
-          optionsHtml += filteredPlays.map((p, pIdx) => {
-            const label = activeArmBandFormationFilter === 'ALL'
-              ? `#${pIdx + 1} - ${p.name} (${resolvePlayFormationName(p)})`
-              : `#${pIdx + 1} - ${p.name}`;
-            return `<option value="${p.id}" ${assigned && assigned.playId === p.id ? 'selected' : ''}>${label}</option>`;
-          }).join('');
-        }
 
         const row = document.createElement('div');
         row.className = 'flex items-center space-x-2 bg-slate-950/70 p-1.5 rounded-lg border border-slate-800';
@@ -3997,7 +3987,8 @@
             ${slotNum}
           </div>
           <select class="armband-slot-select flex-1 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white focus:outline-none focus:border-amber-500 font-medium" data-slot="${i}">
-            ${optionsHtml}
+            <option value="">-- Empty Slot --</option>
+            ${allPlays.map((p, pIdx) => `<option value="${p.id}" ${assigned && assigned.playId === p.id ? 'selected' : ''}>#${pIdx + 1} - ${p.name} (${resolvePlayFormationName(p)})</option>`).join('')}
           </select>
         `;
 
@@ -4019,7 +4010,7 @@
           syncArmBandCards(armBandData);
           saveArmBandSlots(armBandData);
           pushPlaybookToCloud(true);
-          setupArmBandEditor();
+          renderArmBandPreview();
         });
 
         container.appendChild(row);
@@ -4148,18 +4139,7 @@
         filterSelect.value = activeFormationFilter;
       }
 
-      const armBandFilterSelect = document.getElementById('armBandFormationFilterSelect');
-      if (armBandFilterSelect) {
-        armBandFilterSelect.innerHTML = `<option value="ALL">All Formations (${plays.length})</option>`;
-        Object.keys(allFormations).forEach(key => {
-          const count = plays.filter(p => p.formationKey === key).length;
-          armBandFilterSelect.innerHTML += `<option value="${key}">${getFormationName(key)} (${count})</option>`;
-        });
-        if (activeArmBandFormationFilter !== 'ALL' && !allFormations[activeArmBandFormationFilter]) {
-          activeArmBandFormationFilter = 'ALL';
-        }
-        armBandFilterSelect.value = activeArmBandFormationFilter;
-      }
+      populatePrintFormationDropdown();
 
       ['newPlayFormationSelect', 'saveAsFormationSelect', 'renamePlayFormationSelect'].forEach(id => {
         const el = document.getElementById(id);
@@ -4289,13 +4269,105 @@
       }, 2200);
     }
 
+    function populatePrintFormationDropdown(preferredKey = null) {
+      const select = document.getElementById('printFormationSelect');
+      if (!select) return;
+
+      const customs = loadCustomFormations();
+      const plays = loadSavedPlays();
+      const allKeys = new Set([
+        ...Object.keys(FORMATION_PRESETS),
+        ...Object.keys(customs)
+      ]);
+      plays.forEach(p => {
+        if (p && p.formationKey) allKeys.add(p.formationKey);
+      });
+
+      const prevValue = select.value;
+      select.innerHTML = '';
+
+      const keyList = Array.from(allKeys);
+      // Sort formations with saved plays first, keeping original order within each group
+      keyList.sort((a, b) => {
+        const countA = plays.filter(p => p.formationKey === a).length;
+        const countB = plays.filter(p => p.formationKey === b).length;
+        if (countA > 0 && countB === 0) return -1;
+        if (countA === 0 && countB > 0) return 1;
+        return 0;
+      });
+
+      keyList.forEach(key => {
+        const count = plays.filter(p => p.formationKey === key).length;
+        const samplePlay = plays.find(p => p.formationKey === key);
+        const label = samplePlay ? resolvePlayFormationName(samplePlay) : getFormationName(key);
+        const opt = document.createElement('option');
+        opt.value = key;
+        opt.textContent = `${label} (${count} play${count === 1 ? '' : 's'})`;
+        select.appendChild(opt);
+      });
+
+      let targetVal = preferredKey || prevValue || (activeFormationFilter !== 'ALL' ? activeFormationFilter : currentFormationKey);
+      if (!targetVal || !allKeys.has(targetVal)) {
+        targetVal = keyList.find(k => plays.some(p => p.formationKey === k)) || keyList[0] || 'single_wing_beast';
+      }
+      select.value = targetVal;
+    }
+
+    function syncPrintModalControlVisibility() {
+      const scope = document.getElementById('printScopeSelect')?.value || 'formation';
+      const formSelect = document.getElementById('printFormationSelect');
+      const orientSelect = document.getElementById('printOrientationSelect');
+      const layoutSelect = document.getElementById('printLayoutSelect');
+      const themeSelect = document.getElementById('printThemeSelect');
+
+      const isArmband = (scope === 'armband');
+      const isFormation = (scope === 'formation');
+
+      if (formSelect) {
+        formSelect.classList.toggle('hidden', !isFormation);
+      }
+      if (orientSelect) {
+        if (isArmband) {
+          orientSelect.value = 'portrait';
+          orientSelect.disabled = true;
+        } else {
+          orientSelect.disabled = false;
+        }
+      }
+      if (layoutSelect) {
+        layoutSelect.classList.toggle('hidden', isArmband || scope === 'current');
+      }
+      if (themeSelect) {
+        themeSelect.classList.toggle('hidden', isArmband);
+      }
+    }
+
     function updatePrintPreview() {
       const preview = document.getElementById('printPreviewArea');
-      const scope = document.getElementById('printScopeSelect').value;
-      const theme = document.getElementById('printThemeSelect').value;
-      const layout = document.getElementById('printLayoutSelect').value;
-      const orientation = document.getElementById('printOrientationSelect')?.value || 'landscape';
-      if (!preview) return;
+      const scopeSelect = document.getElementById('printScopeSelect');
+      const formSelect = document.getElementById('printFormationSelect');
+      const themeSelect = document.getElementById('printThemeSelect');
+      const layoutSelect = document.getElementById('printLayoutSelect');
+      const orientSelect = document.getElementById('printOrientationSelect');
+      const printBtn = document.getElementById('confirmPrintBtn');
+      if (!preview || !scopeSelect) return;
+
+      // Flush any pending local edit before reading plays so latest changes are printed
+      if (isCoachUnlocked && localAutoSaveTimer) {
+        clearTimeout(localAutoSaveTimer);
+        localAutoSaveTimer = null;
+        saveCurrentPlay(true);
+      }
+
+      if (formSelect && formSelect.options.length === 0) {
+        populatePrintFormationDropdown();
+      }
+      syncPrintModalControlVisibility();
+
+      const scope = scopeSelect.value;
+      const theme = themeSelect ? themeSelect.value : 'ink_saver';
+      const layout = (scope === 'current') ? '1up' : (layoutSelect ? layoutSelect.value : '1up');
+      const orientation = orientSelect ? orientSelect.value : 'landscape';
 
       const pageStyle = document.getElementById('printPageOrientationStyle');
       if (pageStyle) {
@@ -4309,30 +4381,70 @@
       }
 
       preview.innerHTML = '';
+      if (printBtn) printBtn.disabled = false;
 
       if (scope === 'armband') {
+        const infoBar = document.createElement('div');
+        infoBar.className = 'no-print flex items-center justify-between bg-slate-950/90 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-300';
+        infoBar.innerHTML = `
+          <span><i class="fa-solid fa-id-card-clip text-amber-400 mr-1.5"></i><strong>8-Card QB Wristband Sheet</strong> &bull; Letter Portrait</span>
+          <span class="text-slate-400">2 Columns &times; 4 Rows (3" &times; 5" inserts)</span>
+        `;
+        preview.appendChild(infoBar);
         preview.appendChild(generate8CardArmBandPrintSheet());
         return;
       }
 
       const allPlays = loadSavedPlays();
       let targetPlays = [];
+      let scopeSummaryLabel = '';
 
       if (scope === 'current') {
-        targetPlays = [getRelativePlayData()];
+        const livePlay = (canvas && canvas.width > 0 && players.length > 0)
+          ? getRelativePlayData(null, null, currentPlayId)
+          : (allPlays.find(p => p.id === currentPlayId) || allPlays[0]);
+        if (livePlay) targetPlays = [livePlay];
+        scopeSummaryLabel = livePlay ? livePlay.name : 'Current Play';
       } else if (scope === 'formation') {
-        targetPlays = allPlays.filter(p => p.formationKey === currentFormationKey);
-        if (targetPlays.length === 0) targetPlays = [getRelativePlayData()];
+        const chosenFormationKey = (formSelect && formSelect.value) ? formSelect.value : currentFormationKey;
+        targetPlays = allPlays.filter(p => p.formationKey === chosenFormationKey);
+        const samplePlay = targetPlays[0];
+        scopeSummaryLabel = samplePlay ? resolvePlayFormationName(samplePlay) : getFormationName(chosenFormationKey);
       } else {
-        targetPlays = allPlays;
+        targetPlays = allPlays.length > 0 ? allPlays : ((canvas && canvas.width > 0 && players.length > 0) ? [getRelativePlayData(null, null, currentPlayId)] : []);
+        scopeSummaryLabel = 'Entire Playbook (All Formations)';
       }
+
+      if (targetPlays.length === 0) {
+        if (printBtn) printBtn.disabled = true;
+        preview.innerHTML = `
+          <div class="no-print bg-slate-950/80 border border-slate-800 rounded-2xl p-8 text-center space-y-2">
+            <i class="fa-solid fa-folder-open text-amber-400 text-2xl"></i>
+            <div class="text-sm font-bold text-white">No saved plays in "${scopeSummaryLabel}" yet</div>
+            <p class="text-xs text-slate-400">Pick a different formation from the green dropdown above, or switch to <strong>Entire Playbook (All Formations)</strong>.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const pagesCount = (layout === '2up') ? Math.ceil(targetPlays.length / 2) : targetPlays.length;
+      const summaryBar = document.createElement('div');
+      summaryBar.className = 'no-print flex flex-wrap items-center justify-between gap-2 bg-slate-950/90 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-300';
+      summaryBar.innerHTML = `
+        <div class="flex items-center space-x-2">
+          <i class="fa-solid fa-layer-group text-emerald-400"></i>
+          <span>Ready to print: <strong class="text-white">${targetPlays.length} play${targetPlays.length === 1 ? '' : 's'}</strong> &bull; <strong class="text-emerald-300">${scopeSummaryLabel}</strong></span>
+        </div>
+        <span class="text-slate-400">${pagesCount} page${pagesCount === 1 ? '' : 's'} &bull; ${orientation === 'landscape' ? 'Landscape' : 'Portrait'} &bull; ${layout === '2up' ? '2 Plays / Page' : '1 Play / Page'}</span>
+      `;
+      preview.appendChild(summaryBar);
 
       const containerGrid = document.createElement('div');
       containerGrid.className = layout === '2up' ? 'print-grid-2up' : 'print-grid-1up';
 
       const isLandscape = (orientation === 'landscape');
       const baseCanvasWidth = isLandscape ? (layout === '2up' ? 980 : 1080) : 880;
-      const baseCanvasHeight = isLandscape ? (layout === '2up' ? 380 : 470) : 420;
+      const baseCanvasHeight = isLandscape ? (layout === '2up' ? 360 : 470) : (layout === '2up' ? 370 : 440);
 
       targetPlays.forEach((p) => {
         const card = document.createElement('div');
@@ -4378,21 +4490,23 @@
         const scaleY = (baseCanvasHeight - 65) / Math.max(requiredHeight, 220);
         const fitScale = Math.min(1.05, Math.min(scaleX, scaleY));
 
+        // Render diagram onto offscreen high-DPI canvas, then convert to <img> for reliable multi-page printing
+        const dpr = 1.5;
         const canvasEl = document.createElement('canvas');
-        canvasEl.width = baseCanvasWidth;
-        canvasEl.height = baseCanvasHeight;
-        canvasEl.className = 'w-full rounded border border-slate-300 mb-2 block';
+        canvasEl.width = Math.round(baseCanvasWidth * dpr);
+        canvasEl.height = Math.round(baseCanvasHeight * dpr);
         const pCtx = canvasEl.getContext('2d');
+        pCtx.scale(dpr, dpr);
 
-        const metrics = getFieldMetrics(canvasEl.height);
+        const metrics = getFieldMetrics(baseCanvasHeight);
         const scaledPxPerYard = metrics.pxPerYard * fitScale;
-        const losY = Math.round(canvasEl.height - (Math.max(10, (maxY + 25) * fitScale)));
-        const center = { x: Math.round(canvasEl.width / 2), y: losY };
+        const losY = Math.round(baseCanvasHeight - (Math.max(10, (maxY + 25) * fitScale)));
+        const center = { x: Math.round(baseCanvasWidth / 2), y: losY };
 
         if (theme === 'ink_saver') {
-          drawInkSaverField(pCtx, canvasEl.width, canvasEl.height, scaledPxPerYard, losY);
+          drawInkSaverField(pCtx, baseCanvasWidth, baseCanvasHeight, scaledPxPerYard, losY);
         } else {
-          drawField(pCtx, canvasEl.width, canvasEl.height, 'turf', scaledPxPerYard, losY);
+          drawField(pCtx, baseCanvasWidth, baseCanvasHeight, 'turf', scaledPxPerYard, losY);
         }
 
         if (p.players) {
@@ -4410,10 +4524,15 @@
               ...pl,
               x: center.x + (pl.x * fitScale),
               y: center.y + (pl.y * fitScale)
-            });
+            }, null, true);
           });
         }
-        card.appendChild(canvasEl);
+
+        const imgEl = document.createElement('img');
+        imgEl.src = canvasEl.toDataURL('image/png');
+        imgEl.alt = p.name || 'Football Play Diagram';
+        imgEl.className = 'print-play-diagram w-full rounded border border-slate-300 mb-2 block';
+        card.appendChild(imgEl);
 
         if (p.notes && p.notes.trim()) {
           const notesEl = document.createElement('div');
@@ -4447,7 +4566,6 @@
         tabField.className = 'px-2.5 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-white transition flex items-center space-x-1.5';
         armView.classList.remove('hidden');
         fieldView.classList.add('hidden');
-        populateFormationDropdowns();
         setupArmBandEditor();
       });
 
@@ -5055,11 +5173,21 @@
 
       const printModal = document.getElementById('printModal');
       document.getElementById('printPlaybookBtn')?.addEventListener('click', () => {
+        const scopeSel = document.getElementById('printScopeSelect');
+        if (scopeSel && scopeSel.value === 'armband') {
+          scopeSel.value = 'formation';
+        }
+        const preferredForm = (activeFormationFilter && activeFormationFilter !== 'ALL')
+          ? activeFormationFilter
+          : currentFormationKey;
+        populatePrintFormationDropdown(preferredForm);
+        syncPrintModalControlVisibility();
         updatePrintPreview();
         printModal?.classList.remove('hidden');
       });
       document.getElementById('printArmBandDirectBtn')?.addEventListener('click', () => {
         document.getElementById('printScopeSelect').value = 'armband';
+        syncPrintModalControlVisibility();
         updatePrintPreview();
         printModal?.classList.remove('hidden');
       });
@@ -5067,31 +5195,24 @@
         printModal?.classList.add('hidden');
       });
 
-      ['printScopeSelect', 'printLayoutSelect', 'printThemeSelect', 'printOrientationSelect'].forEach(id => {
+      ['printScopeSelect', 'printFormationSelect', 'printLayoutSelect', 'printThemeSelect', 'printOrientationSelect'].forEach(id => {
         document.getElementById(id)?.addEventListener('change', () => {
-          const scope = document.getElementById('printScopeSelect')?.value;
-          const orientSelect = document.getElementById('printOrientationSelect');
-          if (orientSelect) {
-            if (scope === 'armband') {
-              orientSelect.value = 'portrait';
-              orientSelect.disabled = true;
-            } else {
-              orientSelect.disabled = false;
-            }
+          if (id === 'printScopeSelect' && document.getElementById('printScopeSelect')?.value === 'formation') {
+            populatePrintFormationDropdown();
           }
+          syncPrintModalControlVisibility();
           updatePrintPreview();
         });
       });
 
       document.getElementById('confirmPrintBtn')?.addEventListener('click', () => {
-        window.print();
+        updatePrintPreview();
+        requestAnimationFrame(() => {
+          setTimeout(() => window.print(), 80);
+        });
       });
 
       document.getElementById('qbCardSelector')?.addEventListener('change', setupArmBandEditor);
-      document.getElementById('armBandFormationFilterSelect')?.addEventListener('change', (e) => {
-        activeArmBandFormationFilter = e.target.value;
-        setupArmBandEditor();
-      });
       document.getElementById('clearArmBandBtn')?.addEventListener('click', () => {
         if (!requireCoachAuth('clear wristband cards')) return;
         const selector = document.getElementById('qbCardSelector');
@@ -5116,40 +5237,22 @@
         const sourceIdx = isSetB ? 2 : 0;
 
         const armData = loadArmBandSlots();
-        const allPlays = loadSavedPlays();
-        const plays = (activeArmBandFormationFilter === 'ALL')
-          ? allPlays
-          : allPlays.filter(p => p.formationKey === activeArmBandFormationFilter);
-
-        if (plays.length === 0) {
-          showToast('No plays found in the selected formation');
-          return;
-        }
+        const plays = loadSavedPlays().filter(p => p.formationKey === currentFormationKey);
 
         for (let i = 0; i < 12; i++) {
-          const p = plays[i] || null;
+          const p = plays[i % plays.length];
           armData[sourceIdx][i] = p ? { playId: p.id, name: p.name, formation: resolvePlayFormationName(p), type: p.type } : null;
         }
         syncArmBandCards(armData);
         saveArmBandSlots(armData);
         setupArmBandEditor();
         pushPlaybookToCloud(true);
-        const label = activeArmBandFormationFilter === 'ALL' ? 'all formations' : getFormationName(activeArmBandFormationFilter);
-        showToast(`Filled ${isSetB ? 'Set B' : 'Set A'} from ${label}`);
+        showToast(`Filled ${isSetB ? 'Set B' : 'Set A'} from active formation`);
       });
 
       document.getElementById('distributeArmBandBtn')?.addEventListener('click', () => {
         if (!requireCoachAuth('distribute wristband cards')) return;
-        const allPlays = loadSavedPlays();
-        const plays = (activeArmBandFormationFilter === 'ALL')
-          ? allPlays
-          : allPlays.filter(p => p.formationKey === activeArmBandFormationFilter);
-
-        if (plays.length === 0) {
-          showToast('No plays found in the selected formation');
-          return;
-        }
-
+        const plays = loadSavedPlays();
         const armData = Array(8).fill(null).map(() => Array(12).fill(null));
 
         for (let i = 0; i < 12; i++) {
@@ -5166,8 +5269,7 @@
         saveArmBandSlots(armData);
         setupArmBandEditor();
         pushPlaybookToCloud(true);
-        const label = activeArmBandFormationFilter === 'ALL' ? 'all formations' : getFormationName(activeArmBandFormationFilter);
-        showToast(`Distributed plays from ${label} across cards`);
+        showToast("Distributed Plays 1–24 across wristband cards");
       });
     }
 
