@@ -736,7 +736,7 @@
 
       <div class="max-w-4xl mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-6 mt-6">
         <div class="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
-          <div class="flex items-center justify-between mb-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
             <div class="flex items-center space-x-2">
               <label class="text-xs font-bold text-slate-300 uppercase tracking-wider">Select Card:</label>
               <select id="qbCardSelector" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white font-bold focus:outline-none focus:border-amber-500">
@@ -755,6 +755,20 @@
               <button id="distributeArmBandBtn" class="text-sky-400 hover:text-sky-300 font-semibold px-2 py-0.5 rounded transition">Auto-Distribute 1–24</button>
             </div>
           </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3 p-2 rounded-xl bg-slate-950/80 border border-slate-800">
+            <div class="flex items-center space-x-2 flex-1 min-w-[200px]">
+              <label for="qbFormationFilterSelect" class="text-[11px] font-bold text-emerald-400 uppercase tracking-wider flex items-center space-x-1 shrink-0">
+                <i class="fa-solid fa-filter text-[10px]"></i>
+                <span>Formation:</span>
+              </label>
+              <select id="qbFormationFilterSelect" class="flex-1 bg-slate-900 border border-emerald-600/70 rounded-lg px-2.5 py-1 text-xs text-emerald-200 font-semibold focus:outline-none focus:border-emerald-400">
+                <option value="ALL">All Formations</option>
+              </select>
+            </div>
+            <span id="qbFormationCountHint" class="text-[10px] text-slate-400 font-semibold shrink-0">Showing all plays</span>
+          </div>
+
           <div id="qbBandSlotsContainer" class="space-y-1.5 max-h-[500px] overflow-y-auto scrollbar-thin pr-1">
           </div>
         </div>
@@ -3959,10 +3973,61 @@
       render();
     }
 
+    function populateArmBandFormationDropdown(preferredKey = null) {
+      const select = document.getElementById('qbFormationFilterSelect');
+      if (!select) return;
+
+      const customs = loadCustomFormations();
+      const plays = loadSavedPlays();
+      const allKeys = new Set([
+        ...Object.keys(FORMATION_PRESETS),
+        ...Object.keys(customs)
+      ]);
+      plays.forEach(p => {
+        if (p && p.formationKey) allKeys.add(p.formationKey);
+      });
+
+      const prevValue = select.value;
+      select.innerHTML = '';
+
+      const allOpt = document.createElement('option');
+      allOpt.value = 'ALL';
+      allOpt.textContent = `All Formations (${plays.length} play${plays.length === 1 ? '' : 's'})`;
+      select.appendChild(allOpt);
+
+      const keyList = Array.from(allKeys);
+      keyList.sort((a, b) => {
+        const countA = plays.filter(p => p.formationKey === a).length;
+        const countB = plays.filter(p => p.formationKey === b).length;
+        if (countA > 0 && countB === 0) return -1;
+        if (countA === 0 && countB > 0) return 1;
+        return 0;
+      });
+
+      keyList.forEach(key => {
+        const count = plays.filter(p => p.formationKey === key).length;
+        const samplePlay = plays.find(p => p.formationKey === key);
+        const label = samplePlay ? resolvePlayFormationName(samplePlay) : getFormationName(key);
+        const opt = document.createElement('option');
+        opt.value = key;
+        opt.textContent = `${label} (${count} play${count === 1 ? '' : 's'})`;
+        select.appendChild(opt);
+      });
+
+      const desired = preferredKey || prevValue || 'ALL';
+      select.value = (desired === 'ALL' || allKeys.has(desired)) ? desired : 'ALL';
+    }
+
     function setupArmBandEditor() {
       const container = document.getElementById('qbBandSlotsContainer');
       const selector = document.getElementById('qbCardSelector');
+      const formFilter = document.getElementById('qbFormationFilterSelect');
+      const countHint = document.getElementById('qbFormationCountHint');
       if (!container || !selector) return;
+
+      if (formFilter && formFilter.options.length <= 1) {
+        populateArmBandFormationDropdown();
+      }
 
       const cardIdx = parseInt(selector.value, 10) || 0;
       const isSetB = (cardIdx === 2 || cardIdx === 3 || cardIdx === 6 || cardIdx === 7);
@@ -3972,27 +4037,60 @@
       const armBandData = loadArmBandSlots();
       const currentCard = armBandData[sourceCardIdx] || Array(12).fill(null);
       const allPlays = loadSavedPlays();
+      const selectedFormation = formFilter ? formFilter.value : 'ALL';
+      const filteredPlays = (selectedFormation === 'ALL')
+        ? allPlays
+        : allPlays.filter(p => p.formationKey === selectedFormation);
+
+      if (countHint) {
+        countHint.textContent = (selectedFormation === 'ALL')
+          ? `${filteredPlays.length} play${filteredPlays.length === 1 ? '' : 's'} available`
+          : `${filteredPlays.length} play${filteredPlays.length === 1 ? '' : 's'} in ${getFormationName(selectedFormation)}`;
+      }
 
       container.innerHTML = '';
 
       for (let i = 0; i < 12; i++) {
         const slotNum = startNum + i;
         const assigned = currentCard[i];
+        const assignedInFiltered = assigned && filteredPlays.some(p => p.id === assigned.playId);
 
         const row = document.createElement('div');
         row.className = 'flex items-center space-x-2 bg-slate-950/70 p-1.5 rounded-lg border border-slate-800';
 
-        row.innerHTML = `
-          <div class="w-7 h-6 rounded ${isSetB ? 'bg-sky-500' : 'bg-amber-500'} text-slate-950 font-black text-xs flex items-center justify-center font-chalk shrink-0">
-            ${slotNum}
-          </div>
-          <select class="armband-slot-select flex-1 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white focus:outline-none focus:border-amber-500 font-medium" data-slot="${i}">
-            <option value="">-- Empty Slot --</option>
-            ${allPlays.map((p, pIdx) => `<option value="${p.id}" ${assigned && assigned.playId === p.id ? 'selected' : ''}>#${pIdx + 1} - ${p.name} (${resolvePlayFormationName(p)})</option>`).join('')}
-          </select>
-        `;
+        const badge = document.createElement('div');
+        badge.className = `w-7 h-6 rounded ${isSetB ? 'bg-sky-500' : 'bg-amber-500'} text-slate-950 font-black text-xs flex items-center justify-center font-chalk shrink-0`;
+        badge.textContent = slotNum;
+        row.appendChild(badge);
 
-        row.querySelector('.armband-slot-select').addEventListener('change', (e) => {
+        const slotSelect = document.createElement('select');
+        slotSelect.className = 'armband-slot-select flex-1 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs text-white focus:outline-none focus:border-amber-500 font-medium';
+        slotSelect.dataset.slot = String(i);
+
+        const emptyOpt = document.createElement('option');
+        emptyOpt.value = '';
+        emptyOpt.textContent = '-- Empty Slot --';
+        slotSelect.appendChild(emptyOpt);
+
+        if (assigned && !assignedInFiltered) {
+          const keepOpt = document.createElement('option');
+          keepOpt.value = assigned.playId;
+          keepOpt.selected = true;
+          keepOpt.textContent = `★ ${assigned.name} (${assigned.formation || 'Other Formation'})`;
+          slotSelect.appendChild(keepOpt);
+        }
+
+        filteredPlays.forEach((p, pIdx) => {
+          const opt = document.createElement('option');
+          opt.value = p.id;
+          if (assigned && assigned.playId === p.id) opt.selected = true;
+          opt.textContent = selectedFormation === 'ALL'
+            ? `#${pIdx + 1} - ${p.name} (${resolvePlayFormationName(p)})`
+            : `#${pIdx + 1} - ${p.name}`;
+          slotSelect.appendChild(opt);
+        });
+
+        slotSelect.addEventListener('change', (e) => {
           if (!requireCoachAuth('edit the QB Arm Band')) {
             e.target.value = assigned ? assigned.playId : '';
             return;
@@ -4013,6 +4111,7 @@
           renderArmBandPreview();
         });
 
+        row.appendChild(slotSelect);
         container.appendChild(row);
       }
 
@@ -4140,6 +4239,7 @@
       }
 
       populatePrintFormationDropdown();
+      populateArmBandFormationDropdown();
 
       ['newPlayFormationSelect', 'saveAsFormationSelect', 'renamePlayFormationSelect'].forEach(id => {
         const el = document.getElementById(id);
@@ -4566,6 +4666,7 @@
         tabField.className = 'px-2.5 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-white transition flex items-center space-x-1.5';
         armView.classList.remove('hidden');
         fieldView.classList.add('hidden');
+        populateArmBandFormationDropdown();
         setupArmBandEditor();
       });
 
@@ -5213,6 +5314,7 @@
       });
 
       document.getElementById('qbCardSelector')?.addEventListener('change', setupArmBandEditor);
+      document.getElementById('qbFormationFilterSelect')?.addEventListener('change', setupArmBandEditor);
       document.getElementById('clearArmBandBtn')?.addEventListener('click', () => {
         if (!requireCoachAuth('clear wristband cards')) return;
         const selector = document.getElementById('qbCardSelector');
@@ -5232,22 +5334,33 @@
       document.getElementById('autoFillArmBandBtn')?.addEventListener('click', () => {
         if (!requireCoachAuth('edit wristband cards')) return;
         const selector = document.getElementById('qbCardSelector');
+        const formFilter = document.getElementById('qbFormationFilterSelect');
         const cardIdx = parseInt(selector.value, 10) || 0;
         const isSetB = (cardIdx === 2 || cardIdx === 3 || cardIdx === 6 || cardIdx === 7);
         const sourceIdx = isSetB ? 2 : 0;
 
-        const armData = loadArmBandSlots();
-        const plays = loadSavedPlays().filter(p => p.formationKey === currentFormationKey);
+        const chosenFormation = formFilter ? formFilter.value : 'ALL';
+        const allPlays = loadSavedPlays();
+        const plays = (chosenFormation === 'ALL')
+          ? allPlays
+          : allPlays.filter(p => p.formationKey === chosenFormation);
 
+        if (plays.length === 0) {
+          showToast(`No saved plays in ${getFormationName(chosenFormation)}`);
+          return;
+        }
+
+        const armData = loadArmBandSlots();
         for (let i = 0; i < 12; i++) {
-          const p = plays[i % plays.length];
+          const p = plays[i];
           armData[sourceIdx][i] = p ? { playId: p.id, name: p.name, formation: resolvePlayFormationName(p), type: p.type } : null;
         }
         syncArmBandCards(armData);
         saveArmBandSlots(armData);
         setupArmBandEditor();
         pushPlaybookToCloud(true);
-        showToast(`Filled ${isSetB ? 'Set B' : 'Set A'} from active formation`);
+        const label = (chosenFormation === 'ALL') ? 'All Formations' : getFormationName(chosenFormation);
+        showToast(`Filled ${isSetB ? 'Set B' : 'Set A'} with ${Math.min(12, plays.length)} plays from ${label}`);
       });
 
       document.getElementById('distributeArmBandBtn')?.addEventListener('click', () => {
